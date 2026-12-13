@@ -1,4 +1,4 @@
-#include "shm_transport/shared_memory.hpp"
+#include "shm_transport/segment.hpp"
 
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -7,6 +7,7 @@
 
 #include <cerrno>
 #include <system_error>
+#include <utility>
 
 namespace shm_transport::detail {
 namespace {

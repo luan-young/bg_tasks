@@ -52,7 +52,7 @@ Each step goes through the TDD gate in `CLAUDE.md`.
 1. A user adds a task by writing one small type and a one-line `main`, with no process, signal or shared memory code and no change to either library.
 2. Channels work in both directions, and the user picks `Latest` or `Queue` for each.
 3. A task that crashes, throws, hangs or exits early never blocks or crashes the job.
-4. A task leaves its loop within one period plus one `update()` after `SIGTERM` or `SIGINT`, also while waiting for a channel to be created.
+4. A task stops after the current `update()` on `SIGTERM` or `SIGINT`, without waiting for the rest of the period, and also while waiting for a channel to be created.
 5. An exception in a task becomes a message and a non-zero exit code.
 6. The job can find out whether a task is still running (step 3).
 

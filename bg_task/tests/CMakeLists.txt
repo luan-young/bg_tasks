@@ -1,3 +1,10 @@
-add_executable(bg_task_tests task_runner_test.cpp)
+# The tasks under test, in a program of their own as a user's would be. The tests start it.
+add_executable(bg_task_test_tasks test_tasks.cpp)
+target_link_libraries(bg_task_test_tasks PRIVATE bg_task)
+
+add_executable(bg_task_tests data_exchange_test.cpp lifecycle_test.cpp failure_test.cpp)
 target_link_libraries(bg_task_tests PRIVATE bg_task bg_task_testing GTest::gmock_main)
-gtest_discover_tests(bg_task_tests)
+target_compile_definitions(bg_task_tests PRIVATE
+  TEST_TASKS_PROGRAM="$<TARGET_FILE:bg_task_test_tasks>")
+add_dependencies(bg_task_tests bg_task_test_tasks)
+gtest_discover_tests(bg_task_tests PROPERTIES TIMEOUT 30)

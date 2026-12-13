@@ -1,4 +1,4 @@
-add_library(shm_transport STATIC src/shared_memory.cpp)
+add_library(shm_transport STATIC src/segment.cpp)
 target_include_directories(shm_transport PUBLIC include)
 
 add_subdirectory(testing)

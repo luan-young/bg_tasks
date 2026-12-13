@@ -1,4 +1,4 @@
-add_library(bg_task STATIC src/task_runner.cpp)
+add_library(bg_task STATIC src/context.cpp src/run.cpp)
 target_include_directories(bg_task PUBLIC include)
 target_link_libraries(bg_task PUBLIC shm_transport)
 

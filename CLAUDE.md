@@ -18,7 +18,7 @@ The original assignment is in `docs/interview_task.md`. Read it before making de
 - Data flows both ways, with at least two example tasks: one that gives data to the job and one that receives data from it.
 - The presentation must cover assumptions, alternatives considered, what was left out, and evidence that the framework works. Raise these with the user when a design decision creates one.
 
-**Status:** `shm_transport/` is implemented (`Latest`, `Queue`, `SharedMemory`). `bg_task/` and `examples/` are placeholders; their agreed design and next steps are in `docs/task_interface.md`. Update this line as components land.
+**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and the task interface in `bg_task/` (`Task`, `Context`, `Channel`, `run`) are implemented. Health monitoring and `examples/` are not; the agreed design and next steps are in `docs/task_interface.md`. Update this line as components land.
 
 ## Workflow: TDD with an approval gate
 
@@ -39,6 +39,8 @@ Approval covers only the tests that were shown; the next component starts again 
 The job never forks or spawns a task. A launcher (script or systemd) starts and stops all the executables, in any start order.
 
 Each library keeps public headers in `include/<library>/`, sources in `src/`, its own tests in `tests/`, and fakes, mocks and test helpers in `testing/` (header-only target `<library>_testing`, which only test executables may link). Source files are listed explicitly in the `CMakeLists.txt` files, so add new ones there.
+
+Each main class or function gets its own header, and its definitions go in the `.cpp` of the same name (`context.hpp`, `context.cpp`). Only small helpers tightly coupled to it may share the file.
 
 The transport offers two channel types, each for one writer and one reader; a task picks one per direction:
 

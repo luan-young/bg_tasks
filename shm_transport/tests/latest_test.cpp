@@ -7,7 +7,11 @@
 #include <string>
 #include <thread>
 
-#include "shm_transport_testing/peer.hpp"
+#include "shm_transport_testing/child_process.hpp"
+#include "shm_transport_testing/deadline.hpp"
+#include "shm_transport_testing/pattern.hpp"
+#include "shm_transport_testing/scribble.hpp"
+#include "shm_transport_testing/shared_object.hpp"
 
 namespace {
 

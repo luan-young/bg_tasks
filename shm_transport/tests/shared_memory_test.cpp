@@ -17,7 +17,10 @@
 
 #include "shm_transport/latest.hpp"
 #include "shm_transport/queue.hpp"
-#include "shm_transport_testing/peer.hpp"
+#include "shm_transport_testing/child_process.hpp"
+#include "shm_transport_testing/deadline.hpp"
+#include "shm_transport_testing/pattern.hpp"
+#include "shm_transport_testing/shared_object.hpp"
 
 namespace {
 
@@ -31,16 +34,6 @@ static_assert(!std::is_copy_constructible_v<IntQueueMemory>);
 static_assert(std::is_move_constructible_v<IntQueueMemory>);
 
 void pause() { std::this_thread::sleep_for(std::chrono::milliseconds{1}); }
-
-template <typename Condition>
-bool eventually(Condition condition) {
-  const Deadline deadline;
-  while (!condition()) {
-    if (deadline.expired()) return false;
-    pause();
-  }
-  return true;
-}
 
 // Retries while the memory is not ready, as a task started before the job does.
 template <typename T>
