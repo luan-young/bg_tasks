@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A C++23 framework for background tasks that run beside a 1 kHz robot job. Each task runs in its own process and exchanges data with the job through shared memory.
+A C++23 framework for background tasks that run beside a 1 kHz robot job. Each task is its own executable and exchanges data with the job through shared memory.
 
 This is a technical interview project that must be presentable in about 20 minutes, so keep it minimal. The focus is on two things:
 
@@ -18,7 +18,7 @@ The original assignment is in `docs/interview_task.md`. Read it before making de
 - Data flows both ways, with at least two example tasks: one that gives data to the job and one that receives data from it.
 - The presentation must cover assumptions, alternatives considered, what was left out, and evidence that the framework works. Raise these with the user when a design decision creates one.
 
-**Status:** `Latest` and `Queue` in `shm_transport/` are implemented. Creating the shared memory itself (`shared_memory.cpp`), `bg_task/` and `examples/` are placeholders. Update this line as components land.
+**Status:** `shm_transport/` is implemented (`Latest`, `Queue`, `SharedMemory`). `bg_task/` and `examples/` are placeholders; their agreed design and next steps are in `docs/task_interface.md`. Update this line as components land.
 
 ## Workflow: TDD with an approval gate
 
@@ -33,8 +33,10 @@ Approval covers only the tests that were shown; the next component starts again 
 ## Architecture
 
 - `shm_transport/`: library for the shared memory communication. Owns the wait-free transport and knows nothing about tasks.
-- `bg_task/`: library for the customizable background tasks. Owns the task interface and running each task in its own process. Depends on `shm_transport`.
-- `examples/`: the `robot_example` program, whose `main.cpp` spawns the job and the example tasks. Example tasks live here, not in `bg_task/`.
+- `bg_task/`: library for the customizable background tasks. Owns the task interface and the loop that runs a task in its own executable. Depends on `shm_transport`.
+- `examples/`: the `robot_example` program, which simulates the job, and one executable per example task. Example tasks live here, not in `bg_task/`.
+
+The job never forks or spawns a task. A launcher (script or systemd) starts and stops all the executables, in any start order.
 
 Each library keeps public headers in `include/<library>/`, sources in `src/`, its own tests in `tests/`, and fakes, mocks and test helpers in `testing/` (header-only target `<library>_testing`, which only test executables may link). Source files are listed explicitly in the `CMakeLists.txt` files, so add new ones there.
 
@@ -43,11 +45,13 @@ The transport offers two channel types, each for one writer and one reader; a ta
 - `Latest<T>`: only the newest value matters (motion plan, statistic).
 - `Queue<T, N>`: every value matters (recording). When full, a push is rejected and counted, never waited on.
 
+`SharedMemory<T>` puts a channel in named shared memory. The job creates it and one task opens it, once: a restarted task cannot reattach. The creator holds a file lock while it lives, which is how `open` tells a live channel from what a crashed job left behind.
+
 The channel object lives in shared memory. The endpoints attached to it (`Writer`/`Reader`, `Producer`/`Consumer`) keep their own state in private memory, so a faulty peer cannot corrupt it. Anything read back from shared memory is validated, and an impossible value yields a permanent `Fault`. The transport cannot tell a dead peer from a quiet one; detecting that belongs to `bg_task/`.
 
 Constraints that follow from this design:
 
-- The job has a 1 ms cycle. Its side of the transport must finish in a bounded number of steps whatever the task process is doing, including when it is slow, stopped or crashed. That rules out locks, unbounded retry loops, and allocation or blocking syscalls in the cycle. Setup work (creating and mapping memory, spawning processes) happens before the cycle starts.
+- The job has a 1 ms cycle. Its side of the transport must finish in a bounded number of steps whatever the task process is doing, including when it is slow, stopped or crashed. That rules out locks, unbounded retry loops, and allocation or blocking syscalls in the cycle. Setup work (creating and mapping memory) happens before the cycle starts.
 - Wait-free is stronger than lock-free: a CAS loop or a plain seqlock reader can retry indefinitely and does not qualify.
 - Data in shared memory must be trivially copyable and contain no pointers or references, since each process may map it at a different address. Atomics placed there must be `is_always_lock_free`.
 

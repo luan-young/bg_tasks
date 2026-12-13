@@ -45,7 +45,13 @@ class ChildProcess {
     if (pid_ < 0) throw std::system_error(errno, std::generic_category(), "fork");
     if (pid_ == 0) {
       ::prctl(PR_SET_PDEATHSIG, SIGKILL);
-      body();
+      // An exception must not escape into the copied stack, where the child would go on to run the
+      // remaining tests.
+      try {
+        body();
+      } catch (...) {
+        ::_exit(1);
+      }
       ::_exit(0);
     }
   }

@@ -1,3 +1,3 @@
-add_executable(shm_transport_tests latest_test.cpp queue_test.cpp)
+add_executable(shm_transport_tests latest_test.cpp queue_test.cpp shared_memory_test.cpp)
 target_link_libraries(shm_transport_tests PRIVATE shm_transport shm_transport_testing GTest::gmock_main)
 gtest_discover_tests(shm_transport_tests PROPERTIES TIMEOUT 30)
