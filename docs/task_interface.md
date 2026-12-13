@@ -31,20 +31,22 @@ int main() { return bg_task::run<ForceMonitor>({.period = 10ms}, /*threshold=*/5
 |---|---|
 | Each task is its own executable; the job never forks or spawns it | Independent builds, and no inherited real-time priority, affinity or threads |
 | Constructor, `update()`, `stop()`; no `init`/`start`/`uninitialize` | Without pause and resume, the extra hooks always run back to back. Endpoints cannot be default constructed or moved, so an `init()` would force `std::optional` members |
-| No `IOTask` class | A user who owns the loop uses `Context` directly: `stop_requested()`, later also `heartbeat()`. The managed loop is built on the same calls |
+| No `IOTask` class | A user who owns the loop passes a function to `run` and calls `Context::heartbeat_and_check_stop()` in it. One call does both, so neither can be forgotten |
 | `Task` is not a template | Only `Context::open` sees the channel type |
 | The job creates every channel; a task opens it and waits until it exists | The job never waits, and start order does not matter |
 | A channel can be opened once | Each endpoint's private state dies with its process, so a restarted task cannot reattach |
-| A launcher (script or systemd) owns start and stop | It stops the job first, then sends `SIGTERM` to the tasks, then `SIGKILL` after a grace period |
-| The heartbeat is updated by the loop, not a helper thread | A thread would report "alive" while `update()` hangs. The timeout must exceed the longest `update()`, or the task calls `heartbeat()` itself |
+| A launcher (script or systemd) owns start and stop | Stopping the job is enough: the tasks notice and stop by themselves. `SIGTERM` also stops a task, and `SIGKILL` is the fallback for one that hangs |
+| The heartbeat is updated by the loop, not a helper thread | A thread would report "alive" while `update()` hangs. The timeout must exceed the longest `update()`, or the update calls `heartbeat_and_check_stop()` itself |
+| The job detects a dead task by heartbeat (`TaskMonitor`) | Wait-free, and also detects a hang. Checking a file lock would be a system call in the cycle |
+| A task detects a dead job by the file lock on its channels | Exact, with no timeout and no work for the job. It does not detect a job that hangs |
 
 ## Steps
 
-Each step goes through the TDD gate in `CLAUDE.md`.
+Each step goes through the TDD gate in `CLAUDE.md`. Steps 1 to 3 are done.
 
 1. **`shm_transport`: `SharedMemory<T>`.** Named memory with create, open, type check and claim.
 2. **`bg_task`: `Task`, `Context`, `Channel`, `run`.** Tested with real child executables.
-3. **Health.** Heartbeats in both directions, so the job notices a dead or hung task and a task notices a dead job. Until this exists, the job cannot tell a dead task from a quiet one.
+3. **Health.** `TaskMonitor` shows the job whether a task runs, hangs or has stopped, and a task stops when its job is gone.
 4. **Examples.** A force monitor, a recorder, the simulated job and the launcher script.
 
 ## Requirements
@@ -75,4 +77,5 @@ Each step goes through the TDD gate in `CLAUDE.md`.
 ## Carried over, not part of this item
 
 - The test `LatestTest.SecondWriterFaultsWhenHandedTheSlotItAlreadyOwns` was added after the user approved the transport tests, and has not been explicitly reviewed.
+- `HealthTest.TaskIsRunningUntilItIsStopped` failed once under `asan`, for an unknown reason. Its output was not saved, and thousands of repeats did not reproduce it. A stall of the whole machine for over 500 ms would explain it, but that is a guess. The test now prints the state and the timing it saw; investigate if it happens again.
 - Worst-case latency of the transport against the 1 ms cycle has not been measured. It belongs in the presentation's evidence.

@@ -2,7 +2,13 @@
 add_executable(bg_task_test_tasks test_tasks.cpp)
 target_link_libraries(bg_task_test_tasks PRIVATE bg_task)
 
-add_executable(bg_task_tests data_exchange_test.cpp lifecycle_test.cpp failure_test.cpp)
+add_executable(bg_task_tests
+  data_exchange_test.cpp
+  failure_test.cpp
+  health_test.cpp
+  job_end_test.cpp
+  lifecycle_test.cpp
+  task_monitor_test.cpp)
 target_link_libraries(bg_task_tests PRIVATE bg_task bg_task_testing GTest::gmock_main)
 target_compile_definitions(bg_task_tests PRIVATE
   TEST_TASKS_PROGRAM="$<TARGET_FILE:bg_task_test_tasks>")

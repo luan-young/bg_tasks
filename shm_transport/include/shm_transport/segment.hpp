@@ -51,7 +51,8 @@ struct Header {
   static_assert(std::atomic<State>::is_always_lock_free);
 };
 
-// Owns the mapping and, on the creator's side, the name and the lock that shows it is alive.
+// Owns the mapping and the file. On the creator's side also the name, and the lock on the file that
+// shows it is alive.
 class Segment {
  public:
   // Returns zeroed memory. The caller constructs the header and the object.
@@ -62,14 +63,17 @@ class Segment {
   Segment(Segment&& other) noexcept;
   Segment& operator=(Segment&&) = delete;
 
+  // For the side that opened it.
+  [[nodiscard]] bool creator_is_alive() const;
+
   [[nodiscard]] void* memory() const noexcept { return memory_; }
 
  private:
   Segment() = default;
-  void map(int fd, std::size_t size);
+  void map(std::size_t size);
 
   std::string owned_path_;  // Empty unless this is the creator.
-  int lock_fd_ = -1;
+  int fd_ = -1;
   void* memory_ = nullptr;
   std::size_t size_ = 0;
 };

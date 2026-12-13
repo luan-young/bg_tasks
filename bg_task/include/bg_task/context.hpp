@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "bg_task/channel.hpp"
+#include "bg_task/health.hpp"
 #include "shm_transport/shared_memory.hpp"
 
 namespace bg_task {
@@ -41,7 +42,7 @@ class Context {
     while (true) {
       if (auto memory = Memory::open(channel.name)) {
         auto kept = std::make_shared<Memory>(std::move(*memory));
-        memories_.push_back(kept);
+        job_checks_.push_back([kept] { return kept->creator_is_alive(); });
         return **kept;
       } else if (memory.error() != shm_transport::OpenError::NotReady) {
         throw_open_error(channel.name, memory.error());
@@ -50,26 +51,36 @@ class Context {
     }
   }
 
-  // True once the process has received SIGTERM or SIGINT. Only needed by a custom loop.
-  [[nodiscard]] bool stop_requested() { return wait_for_stop_until(Clock::now()); }
+  // Tells the job's TaskMonitor, if there is one, that the task is alive. Returns whether the task
+  // must stop: the process has received SIGTERM or SIGINT, or the job has ended or crashed.
+  // A custom loop must call it regularly, and a long update() should.
+  [[nodiscard]] bool heartbeat_and_check_stop() { return wait_for_stop_until(Clock::now()); }
 
  private:
   using Clock = std::chrono::steady_clock;
   static constexpr std::chrono::milliseconds kOpenRetryPeriod{10};
+  static constexpr std::chrono::milliseconds kHeartbeatPeriod{20};
 
-  friend int run(const std::function<void(Context&)>& body);
+  friend int run(const std::function<void(Context&)>& body, const Channel<Health>& health);
   friend void detail::update_until_stopped(Context&, Task&, const Options&);
 
-  Context();  // Blocks the stop signals.
+  // Blocks the stop signals and, if the channel has a name, starts reporting health.
+  explicit Context(const Channel<Health>& health);
+  ~Context();  // Reports that the task has stopped.
 
-  // Sleeps until the process is asked to stop, but no longer than the deadline. Returns whether it
-  // was asked to stop; from then on, every call returns true at once.
+  // Sleeps until the task must stop, but no longer than the deadline, and keeps beating meanwhile.
+  // Returns whether it must stop; from then on, every call returns true at once.
   bool wait_for_stop_until(Clock::time_point deadline);
+
+  [[nodiscard]] bool job_is_alive() const;
 
   [[noreturn]] static void throw_open_error(const char* channel, shm_transport::OpenError error);
 
   bool stop_requested_ = false;
-  std::vector<std::shared_ptr<void>> memories_;  // Keeps the open channels mapped.
+  Health* health_ = nullptr;  // Null if nobody monitors this task.
+
+  // One per open channel: is its creator alive? Each also keeps its channel mapped.
+  std::vector<std::function<bool()>> job_checks_;
 };
 
 }  // namespace bg_task

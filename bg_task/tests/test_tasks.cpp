@@ -118,10 +118,34 @@ class ThrowsAnInt : public ReportingTask {
   }
 };
 
+// Its first update never returns.
+class HangsInUpdate : public ReportingTask {
+ public:
+  using ReportingTask::ReportingTask;
+  void update() override {
+    ReportingTask::update();
+    while (true) std::this_thread::sleep_for(1h);
+  }
+};
+
+// Reports on stderr instead, because the test ends the job that would read the events.
+class PrintingTask : public bg_task::Task {
+ public:
+  PrintingTask(bg_task::Context& context, const Channels& channels)
+      : numbers_{context.open(channels.numbers())} {
+    std::cerr << "started\n";
+  }
+  void update() override {}
+  void stop() override { std::cerr << "stopped\n"; }
+
+ private:
+  Numbers::Consumer numbers_;
+};
+
 // Not a Task: it owns its loop and calls update() and stop() itself.
 void custom_loop(bg_task::Context& context, const Channels& channels) {
   ReportingTask reporter{context, channels};
-  while (!context.stop_requested()) {
+  while (!context.heartbeat_and_check_stop()) {
     reporter.update();
     std::this_thread::sleep_for(kPeriod);
   }
@@ -131,10 +155,14 @@ void custom_loop(bg_task::Context& context, const Channels& channels) {
 int run_task(const std::string& name, const Channels& channels) {
   using bg_task::run;
   const bg_task::Options options{.period = kPeriod};
+  const bg_task::Options one_hour_period{.period = 1h};
+  const bg_task::Options monitored{.period = kPeriod, .health = channels.health()};
+  const bg_task::Options monitored_one_hour_period{.period = 1h, .health = channels.health()};
 
   if (name == "SumTask") return run<SumTask>(options, channels);
   if (name == "ReportingTask") return run<ReportingTask>(options, channels);
-  if (name == "ReportingTaskWithOneHourPeriod") return run<ReportingTask>({.period = 1h}, channels);
+  if (name == "ReportingTaskWithOneHourPeriod")
+    return run<ReportingTask>(one_hour_period, channels);
   if (name == "ReportingTaskWithZeroPeriod") return run<ReportingTask>({.period = 0s}, channels);
   if (name == "SlowFirstUpdate") return run<SlowFirstUpdate>(options, channels);
   if (name == "WaitsForMissingChannel") return run<WaitsForMissingChannel>(options, channels);
@@ -142,6 +170,17 @@ int run_task(const std::string& name, const Channels& channels) {
   if (name == "ThrowsInUpdate") return run<ThrowsInUpdate>(options, channels);
   if (name == "ThrowsInStop") return run<ThrowsInStop>(options, channels);
   if (name == "ThrowsAnInt") return run<ThrowsAnInt>(options, channels);
+  if (name == "PrintingTaskWithOneHourPeriod") return run<PrintingTask>(one_hour_period, channels);
+  if (name == "MonitoredTask") return run<ReportingTask>(monitored, channels);
+  if (name == "MonitoredTaskWithOneHourPeriod") {
+    return run<ReportingTask>(monitored_one_hour_period, channels);
+  }
+  if (name == "MonitoredThrowsInUpdate") return run<ThrowsInUpdate>(monitored, channels);
+  if (name == "MonitoredHangsInUpdate") return run<HangsInUpdate>(monitored, channels);
+  if (name == "MonitoredCustomLoop") {
+    return run([&](bg_task::Context& context) { custom_loop(context, channels); },
+               channels.health());
+  }
   if (name == "CustomLoop") {
     return run([&](bg_task::Context& context) { custom_loop(context, channels); });
   }

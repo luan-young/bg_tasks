@@ -12,7 +12,7 @@ template <typename T>
 struct Channel {
   using Type = T;
 
-  const char* name;
+  const char* name = nullptr;
 };
 
 // The job's side. Call it during setup, and keep the result for as long as the channel is in use.

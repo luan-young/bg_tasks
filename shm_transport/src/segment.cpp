@@ -54,9 +54,9 @@ void lock_or_throw(int fd, struct flock lock, const std::string& path) {
   fail(errno, "lock " + path);
 }
 
-bool creator_is_alive(int fd, const std::string& path) {
+bool is_locked_by_creator(int fd) {
   auto lock = write_lock(kAlive, 1);
-  if (::fcntl(fd, F_OFD_GETLK, &lock) != 0) fail(errno, "query lock of " + path);
+  if (::fcntl(fd, F_OFD_GETLK, &lock) != 0) fail(errno, "query lock of shared memory");
   return lock.l_type != F_UNLCK;
 }
 
@@ -91,29 +91,30 @@ Segment Segment::create(const std::string& name, std::size_t size) {
 
   Segment segment;
   segment.owned_path_ = path;
-  segment.lock_fd_ = fd.release();
+  segment.fd_ = fd.release();
   // Reserves the memory now. With ftruncate, running out would be a SIGBUS on first use.
-  const int error = ::posix_fallocate(segment.lock_fd_, 0, static_cast<off_t>(size));
+  const int error = ::posix_fallocate(segment.fd_, 0, static_cast<off_t>(size));
   if (error != 0) fail(error, "posix_fallocate " + path);
-  segment.map(segment.lock_fd_, size);
+  segment.map(size);
   return segment;
 }
 
 std::expected<Segment, OpenError> Segment::open(const std::string& name, std::size_t size,
                                                 const TypeId& type) {
   const std::string path = "/" + name;
-  const FileDescriptor fd{::shm_open(path.c_str(), O_RDWR, 0)};
+  FileDescriptor fd{::shm_open(path.c_str(), O_RDWR, 0)};
   if (fd.get() < 0) {
     if (errno == ENOENT) return std::unexpected{OpenError::NotReady};
     fail(errno, "shm_open " + path);
   }
-  if (!creator_is_alive(fd.get(), path)) return std::unexpected{OpenError::NotReady};
+  if (!is_locked_by_creator(fd.get())) return std::unexpected{OpenError::NotReady};
   // Touching a mapping past the end of its file is a SIGBUS, so check before reading the header.
   const auto file_size = static_cast<std::size_t>(status(fd.get(), path).st_size);
   if (file_size < sizeof(Header)) return std::unexpected{OpenError::NotReady};
 
   Segment segment;
-  segment.map(fd.get(), size);
+  segment.fd_ = fd.release();
+  segment.map(size);
   auto& header = *static_cast<Header*>(segment.memory_);
   // Acquire makes the header and the object behind Ready visible.
   if (header.state.load(std::memory_order_acquire) == State::Creating) {
@@ -131,18 +132,20 @@ Segment::~Segment() {
   if (memory_ != nullptr) ::munmap(memory_, size_);
   // The name goes first: without the lock, it could already belong to a new creator.
   if (!owned_path_.empty()) ::shm_unlink(owned_path_.c_str());
-  if (lock_fd_ >= 0) ::close(lock_fd_);
+  if (fd_ >= 0) ::close(fd_);
 }
 
 Segment::Segment(Segment&& other) noexcept
     : owned_path_{std::exchange(other.owned_path_, {})},
-      lock_fd_{std::exchange(other.lock_fd_, -1)},
+      fd_{std::exchange(other.fd_, -1)},
       memory_{std::exchange(other.memory_, nullptr)},
       size_{std::exchange(other.size_, 0)} {}
 
-void Segment::map(int fd, std::size_t size) {
+bool Segment::creator_is_alive() const { return is_locked_by_creator(fd_); }
+
+void Segment::map(std::size_t size) {
   // MAP_POPULATE takes the page faults now instead of in the cycle.
-  void* memory = ::mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, fd, 0);
+  void* memory = ::mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, fd_, 0);
   if (memory == MAP_FAILED) fail(errno, "mmap");
   memory_ = memory;
   size_ = size;

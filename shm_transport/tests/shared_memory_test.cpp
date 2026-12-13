@@ -217,6 +217,27 @@ TEST_F(SharedMemoryTest, CreateReplacesTheLeftoverOfACrashedCreator) {
   EXPECT_EQ(consumer.pop(out), PopStatus::Empty) << "old data must be gone";
 }
 
+TEST_F(SharedMemoryTest, OpenerSeesWhenTheCreatorLetsGo) {
+  std::optional<IntQueueMemory> created{IntQueueMemory::create(name)};
+  const auto opened = IntQueueMemory::open(name);
+  ASSERT_TRUE(opened.has_value());
+  EXPECT_TRUE(opened->creator_is_alive());
+  created.reset();
+  EXPECT_FALSE(opened->creator_is_alive());
+}
+
+TEST_F(SharedMemoryTest, OpenerSeesWhenTheCreatorIsKilled) {
+  ChildProcess creator{[&] {
+    const auto memory = IntQueueMemory::create(name);
+    while (true) ::pause();
+  }};
+  const auto opened = open_when_ready<IntQueue>(name);
+  if (!opened) FAIL() << "could not open the memory";
+  EXPECT_TRUE(opened->creator_is_alive());
+  creator.kill();
+  EXPECT_FALSE(opened->creator_is_alive());
+}
+
 TEST_F(SharedMemoryTest, CreateThrowsWhileTheNameIsInUse) {
   const auto created = IntQueueMemory::create(name);
   EXPECT_THROW(std::ignore = IntQueueMemory::create(name), std::system_error);

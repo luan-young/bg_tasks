@@ -5,6 +5,7 @@
 #include <string>
 
 #include "bg_task/channel.hpp"
+#include "bg_task/health.hpp"
 #include "shm_transport/latest.hpp"
 #include "shm_transport/queue.hpp"
 
@@ -33,16 +34,21 @@ constexpr std::chrono::milliseconds kPeriod{10};
 class Channels {
  public:
   explicit Channels(const std::string& prefix)
-      : numbers_{prefix + "_numbers"}, sums_{prefix + "_sums"}, events_{prefix + "_events"} {}
+      : numbers_{prefix + "_numbers"},
+        sums_{prefix + "_sums"},
+        events_{prefix + "_events"},
+        health_{prefix + "_health"} {}
 
   [[nodiscard]] bg_task::Channel<Numbers> numbers() const { return {numbers_.c_str()}; }
   [[nodiscard]] bg_task::Channel<Sums> sums() const { return {sums_.c_str()}; }
   [[nodiscard]] bg_task::Channel<Events> events() const { return {events_.c_str()}; }
+  [[nodiscard]] bg_task::Channel<bg_task::Health> health() const { return {health_.c_str()}; }
 
  private:
   std::string numbers_;
   std::string sums_;
   std::string events_;
+  std::string health_;
 };
 
 }  // namespace test_channels

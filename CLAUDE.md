@@ -18,7 +18,7 @@ The original assignment is in `docs/interview_task.md`. Read it before making de
 - Data flows both ways, with at least two example tasks: one that gives data to the job and one that receives data from it.
 - The presentation must cover assumptions, alternatives considered, what was left out, and evidence that the framework works. Raise these with the user when a design decision creates one.
 
-**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and the task interface in `bg_task/` (`Task`, `Context`, `Channel`, `run`) are implemented. Health monitoring and `examples/` are not; the agreed design and next steps are in `docs/task_interface.md`. Update this line as components land.
+**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and the task interface in `bg_task/` (`Task`, `Context`, `Channel`, `run`, `TaskMonitor`) are implemented. `examples/` is a placeholder; the agreed design and next steps are in `docs/task_interface.md`. Update this line as components land.
 
 ## Workflow: TDD with an approval gate
 
@@ -49,7 +49,7 @@ The transport offers two channel types, each for one writer and one reader; a ta
 
 `SharedMemory<T>` puts a channel in named shared memory. The job creates it and one task opens it, once: a restarted task cannot reattach. The creator holds a file lock while it lives, which is how `open` tells a live channel from what a crashed job left behind.
 
-The channel object lives in shared memory. The endpoints attached to it (`Writer`/`Reader`, `Producer`/`Consumer`) keep their own state in private memory, so a faulty peer cannot corrupt it. Anything read back from shared memory is validated, and an impossible value yields a permanent `Fault`. The transport cannot tell a dead peer from a quiet one; detecting that belongs to `bg_task/`.
+The channel object lives in shared memory. The endpoints attached to it (`Writer`/`Reader`, `Producer`/`Consumer`) keep their own state in private memory, so a faulty peer cannot corrupt it. Anything read back from shared memory is validated, and an impossible value yields a permanent `Fault`. A channel cannot tell a dead peer from a quiet one. The job learns about a task from its heartbeat (`TaskMonitor`, wait-free), and a task learns about the job from the file lock (`SharedMemory::creator_is_alive`, a system call, so never for the cycle).
 
 Constraints that follow from this design:
 

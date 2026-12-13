@@ -8,9 +8,9 @@
 
 namespace bg_task {
 
-int run(const std::function<void(Context&)>& body) {
+int run(const std::function<void(Context&)>& body, const Channel<Health>& health) {
   try {
-    Context context;
+    Context context{health};
     body(context);
     return EXIT_SUCCESS;
   } catch (const StopRequested&) {

@@ -42,6 +42,10 @@ class SharedMemory {
     return SharedMemory{std::move(*segment)};
   }
 
+  // For the side that opened it: false once the creator has destroyed its SharedMemory, or its
+  // process has ended in any way. Makes a system call.
+  [[nodiscard]] bool creator_is_alive() const { return segment_.creator_is_alive(); }
+
   // Stays at the same address when the SharedMemory is moved.
   [[nodiscard]] T& operator*() const noexcept {
     return static_cast<Block*>(segment_.memory())->object;
