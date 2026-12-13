@@ -71,4 +71,4 @@ The first configure of each preset needs network access: GoogleTest is downloade
 
 ## Toolchain
 
-The development machine has GCC 13.3 and CMake 3.28. `clang-tidy` and `clang-format` (version 18) are not installed by default: `sudo apt install clang-tidy clang-format`. Without them the `tidy` preset fails to configure and the format targets do not exist. libstdc++ 13 lacks some C++23 features, notably `<print>` and `std::start_lifetime_as`; `std::expected` is available.
+The development machine has GCC 13.3 and CMake 3.28. The clang tools are version 19 and installed only under suffixed names (`clang-tidy-19`, `clang-format-19`, `clang++-19`); CMake looks for those first. libstdc++ 13 lacks some C++23 features, notably `<print>` and `std::start_lifetime_as`; `std::expected` is available.

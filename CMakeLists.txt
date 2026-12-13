@@ -22,11 +22,11 @@ add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 
 option(BG_TASKS_CLANG_TIDY "Run clang-tidy while compiling" OFF)
 if(BG_TASKS_CLANG_TIDY)
-  find_program(CLANG_TIDY NAMES clang-tidy clang-tidy-18 REQUIRED)
+  find_program(CLANG_TIDY NAMES clang-tidy-19 clang-tidy REQUIRED)
   set(CMAKE_CXX_CLANG_TIDY ${CLANG_TIDY})
 endif()
 
-find_program(CLANG_FORMAT NAMES clang-format clang-format-18)
+find_program(CLANG_FORMAT NAMES clang-format-19 clang-format)
 if(CLANG_FORMAT)
   file(GLOB_RECURSE FORMAT_FILES CONFIGURE_DEPENDS
     shm_transport/*.[ch]pp bg_task/*.[ch]pp examples/*.[ch]pp)
