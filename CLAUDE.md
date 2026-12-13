@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+A C++23 framework for background tasks that run beside a 1 kHz robot job. Each task runs in its own process and exchanges data with the job through shared memory.
+
+This is a technical interview project that must be presentable in about 20 minutes, so keep it minimal. The focus is on two things:
+
+1. The task interface: users must be able to create their own custom tasks easily.
+2. The wait-free transport between job and task.
+
+The original assignment is in `docs/interview_task.md`. Read it before making design decisions, and do not edit it. What it requires of the code:
+
+- Generic: adding a new task or a new exchanged data type must not require changing `shm_transport/` or `bg_task/`.
+- Safe: a background task must not corrupt data or make the system behave incorrectly.
+- Data flows both ways, with at least two example tasks: one that gives data to the job and one that receives data from it.
+- The presentation must cover assumptions, alternatives considered, what was left out, and evidence that the framework works. Raise these with the user when a design decision creates one.
+
+**Status:** `Latest` and `Queue` in `shm_transport/` are implemented. Creating the shared memory itself (`shared_memory.cpp`), `bg_task/` and `examples/` are placeholders. Update this line as components land.
+
+## Workflow: TDD with an approval gate
+
+For every new component or behavior:
+
+1. Write the tests first, plus only the boilerplate needed to compile them (declarations and stub bodies). The build must succeed and the new tests must fail.
+2. Stop, show the user the tests and the interface, and ask for approval. Do not implement before getting it.
+3. After approval, implement the minimum that makes the tests pass. It is done when the `release`, `asan` and `tsan` tests pass, the `tidy` build is clean and `format-check` passes.
+
+Approval covers only the tests that were shown; the next component starts again at step 1.
+
+## Architecture
+
+- `shm_transport/`: library for the shared memory communication. Owns the wait-free transport and knows nothing about tasks.
+- `bg_task/`: library for the customizable background tasks. Owns the task interface and running each task in its own process. Depends on `shm_transport`.
+- `examples/`: the `robot_example` program, whose `main.cpp` spawns the job and the example tasks. Example tasks live here, not in `bg_task/`.
+
+Each library keeps public headers in `include/<library>/`, sources in `src/`, its own tests in `tests/`, and fakes, mocks and test helpers in `testing/` (header-only target `<library>_testing`, which only test executables may link). Source files are listed explicitly in the `CMakeLists.txt` files, so add new ones there.
+
+The transport offers two channel types, each for one writer and one reader; a task picks one per direction:
+
+- `Latest<T>`: only the newest value matters (motion plan, statistic).
+- `Queue<T, N>`: every value matters (recording). When full, a push is rejected and counted, never waited on.
+
+The channel object lives in shared memory. The endpoints attached to it (`Writer`/`Reader`, `Producer`/`Consumer`) keep their own state in private memory, so a faulty peer cannot corrupt it. Anything read back from shared memory is validated, and an impossible value yields a permanent `Fault`. The transport cannot tell a dead peer from a quiet one; detecting that belongs to `bg_task/`.
+
+Constraints that follow from this design:
+
+- The job has a 1 ms cycle. Its side of the transport must finish in a bounded number of steps whatever the task process is doing, including when it is slow, stopped or crashed. That rules out locks, unbounded retry loops, and allocation or blocking syscalls in the cycle. Setup work (creating and mapping memory, spawning processes) happens before the cycle starts.
+- Wait-free is stronger than lock-free: a CAS loop or a plain seqlock reader can retry indefinitely and does not qualify.
+- Data in shared memory must be trivially copyable and contain no pointers or references, since each process may map it at a different address. Atomics placed there must be `is_always_lock_free`.
+
+## Commands
+
+Presets are `release`, `asan` (with UBSan), `tsan` and `tidy` (clang-tidy during the build, findings are errors; no tests to run). Each builds in `build/<preset>`.
+
+```sh
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
+ctest --preset release -R <test-name-regex>             # single test
+ctest --preset tsan -j16 --repeat until-fail:50         # stress
+cmake --build --preset release --target format          # or format-check
+./build/release/examples/robot_example
+```
+
+The first configure of each preset needs network access: GoogleTest is downloaded with `FetchContent`, not taken from the system.
+
+`tsan` binaries must be started with `setarch -R` (the preset does this for `ctest`), or they abort with "unexpected memory mapping". TSan sees races between threads but not between processes, so every concurrent behavior needs a thread-based test as well as a process-based one.
+
+## Toolchain
+
+The development machine has GCC 13.3 and CMake 3.28. `clang-tidy` and `clang-format` (version 18) are not installed by default: `sudo apt install clang-tidy clang-format`. Without them the `tidy` preset fails to configure and the format targets do not exist. libstdc++ 13 lacks some C++23 features, notably `<print>` and `std::start_lifetime_as`; `std::expected` is available.

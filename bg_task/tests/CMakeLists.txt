@@ -1,0 +1,3 @@
+add_executable(bg_task_tests task_runner_test.cpp)
+target_link_libraries(bg_task_tests PRIVATE bg_task bg_task_testing GTest::gmock_main)
+gtest_discover_tests(bg_task_tests)
