@@ -18,7 +18,7 @@ The original assignment is in `docs/interview_task.md`. Read it before making de
 - Data flows both ways, with at least two example tasks: one that gives data to the job and one that receives data from it.
 - The presentation must cover assumptions, alternatives considered, what was left out, and evidence that the framework works. Raise these with the user when a design decision creates one.
 
-**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and the task interface in `bg_task/` (`Task`, `Context`, `Channel`, `run`, `TaskMonitor`) and `examples/` are implemented. The agreed design and the "left out" list are in `docs/task_interface.md`. Update this line as components land.
+**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and the task interface in `bg_task/` (`Task`, `Context`, `Channel`, `run`, `TaskMonitor`) and `examples/` are implemented. Update this line as components land.
 
 ## Workflow: TDD with an approval gate
 
@@ -57,6 +57,21 @@ Constraints that follow from this design:
 - Wait-free is stronger than lock-free: a CAS loop or a plain seqlock reader can retry indefinitely and does not qualify.
 - Data in shared memory must be trivially copyable and contain no pointers or references, since each process may map it at a different address. Atomics placed there must be `is_always_lock_free`.
 
+Design decisions in the task interface, and why:
+
+- The heartbeat is updated by the task's loop, not by a helper thread. A thread would report "alive" while `update()` hangs, so `TaskMonitor`'s timeout must exceed the slowest `update()`, or the update calls `heartbeat_and_check_stop()` itself.
+- `Task` has a constructor, `update()` and `stop()`, and no `init`/`start` hooks. Without pause and resume, extra hooks always run back to back. Endpoints cannot be default constructed or moved, so an `init()` would force `std::optional` members.
+- There is no separate class for a task that owns its loop: it passes a function to `run` and calls `Context::heartbeat_and_check_stop()`, which beats and checks for a stop in one call, so neither can be forgotten.
+- `Task` is not a template. Only `Context::open` sees a channel's type.
+
+Left out (to be presented as such):
+
+- Restarting a task while the job runs. It would need a new channel generation.
+- The type check compares type name, size and alignment. It does not detect reordered fields of the same size, which can happen if the job and a task are built from different versions of a header.
+- `Fault` catches impossible bookkeeping values, not plausible wrong ones or damaged payloads (that would need a checksum).
+- Real-time setup of the example job (`SCHED_FIFO`, `mlockall`, CPU isolation). Without it, the operating system decides how late a cycle starts.
+- Channels between two tasks. One end is always the job.
+
 ## Commands
 
 Presets are `release`, `asan` (with UBSan), `tsan` and `tidy` (clang-tidy during the build, findings are errors; no tests to run). Each builds in `build/<preset>`.
@@ -73,7 +88,9 @@ cmake --build --preset release --target format          # or format-check
 
 The first configure of each preset needs network access: GoogleTest is downloaded with `FetchContent`, not taken from the system.
 
-`tsan` binaries must be started with `setarch -R` (the preset does this for `ctest`), or they abort with "unexpected memory mapping". TSan sees races between threads but not between processes, so every concurrent behavior needs a thread-based test as well as a process-based one.
+`tsan` binaries must be started with `setarch -R` (the preset does this for `ctest`), or they abort with "unexpected memory mapping". TSan sees races between threads but not between processes, so every concurrent behavior needs a thread-based test as well as a process-based one. TSan also does not relate two mappings of the same memory, so it cannot check the handover between `create` and `open`.
+
+Every wait in a test needs a deadline (`shm_transport_testing::eventually`), so that a failing stub cannot hang the suite.
 
 ## Toolchain
 
