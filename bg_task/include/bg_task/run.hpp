@@ -21,6 +21,10 @@ struct Options {
   Channel<Health> health = {};
 };
 
+namespace detail {
+void update_until_stopped(Context& context, Task& task, const Options& options);
+}  // namespace detail
+
 // The two run() functions are the whole main() of a task and return its exit code: zero after a
 // stop request or the end of the job, non-zero with a message on stderr if anything throws. Call
 // them before starting any thread.

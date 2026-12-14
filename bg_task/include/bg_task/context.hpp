@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <functional>
-#include <memory>
 #include <utility>
 #include <vector>
 
@@ -12,14 +11,6 @@
 
 namespace bg_task {
 
-class Context;
-class Task;
-struct Options;
-
-namespace detail {
-void update_until_stopped(Context& context, Task& task, const Options& options);
-}  // namespace detail
-
 // Thrown by Context::open. Not a std::exception, so that a task handling its own errors does not
 // swallow it.
 struct StopRequested {};
@@ -27,6 +18,8 @@ struct StopRequested {};
 // Connects a task to the framework. It outlives the task.
 class Context {
  public:
+  using Clock = std::chrono::steady_clock;
+
   Context(const Context&) = delete;
   Context& operator=(const Context&) = delete;
 
@@ -41,9 +34,9 @@ class Context {
     using Memory = shm_transport::SharedMemory<T>;
     while (true) {
       if (auto memory = Memory::open(channel.name)) {
-        auto kept = std::make_shared<Memory>(std::move(*memory));
-        job_checks_.push_back([kept] { return kept->creator_is_alive(); });
-        return **kept;
+        T& object = **memory;  // Stays at the same address when the memory is moved.
+        job_checks_.emplace_back([kept = std::move(*memory)] { return kept.creator_is_alive(); });
+        return object;
       } else if (memory.error() != shm_transport::OpenError::NotReady) {
         throw_open_error(channel.name, memory.error());
       }
@@ -56,21 +49,19 @@ class Context {
   // A custom loop must call it regularly, and a long update() should.
   [[nodiscard]] bool heartbeat_and_check_stop() { return wait_for_stop_until(Clock::now()); }
 
+  // The same, but sleeps until the deadline unless the task must stop first, and keeps beating
+  // meanwhile. Once it has returned true, every call returns true at once.
+  [[nodiscard]] bool wait_for_stop_until(Clock::time_point deadline);
+
  private:
-  using Clock = std::chrono::steady_clock;
   static constexpr std::chrono::milliseconds kOpenRetryPeriod{10};
   static constexpr std::chrono::milliseconds kHeartbeatPeriod{20};
 
   friend int run(const std::function<void(Context&)>& body, const Channel<Health>& health);
-  friend void detail::update_until_stopped(Context&, Task&, const Options&);
 
   // Blocks the stop signals and, if the channel has a name, starts reporting health.
   explicit Context(const Channel<Health>& health);
   ~Context();  // Reports that the task has stopped.
-
-  // Sleeps until the task must stop, but no longer than the deadline, and keeps beating meanwhile.
-  // Returns whether it must stop; from then on, every call returns true at once.
-  bool wait_for_stop_until(Clock::time_point deadline);
 
   [[nodiscard]] bool job_is_alive() const;
 
@@ -80,7 +71,7 @@ class Context {
   Health* health_ = nullptr;  // Null if nobody monitors this task.
 
   // One per open channel: is its creator alive? Each also keeps its channel mapped.
-  std::vector<std::function<bool()>> job_checks_;
+  std::vector<std::move_only_function<bool() const>> job_checks_;
 };
 
 }  // namespace bg_task
