@@ -1,0 +1,118 @@
+# bg_tasks
+
+A C++23 framework for background tasks that run beside a 1 kHz robot job. Each task is its own
+executable and exchanges data with the job through shared memory. The job's side of every
+exchange is wait-free, so a slow, hung or crashed task can never delay the job's cycle.
+
+## Layout
+
+| Directory | What it is |
+|---|---|
+| `shm_transport/` | The wait-free channels (`Latest`, `Queue`) and `SharedMemory`, which places a channel in named shared memory. Knows nothing about tasks. |
+| `bg_task/` | The interface a task is written against (`Task`, `Context`, `Channel`, `run`) and `TaskMonitor`, which the job uses to watch a task. |
+| `examples/` | A simulated job (`robot_job`), two example tasks, and the launcher `run_example.sh`. |
+
+## Channels
+
+Each channel has one writer and one reader, and one end is always the job.
+
+- `Latest<T>`: only the newest value matters, for example a statistic or a motion plan.
+- `Queue<T, N>`: every value matters, for example a recording. When the queue is full, a push is
+  rejected and counted, never waited on.
+
+`T` must be trivially copyable and must not contain pointers. Each endpoint keeps its state in
+private memory and validates what it reads from shared memory. A corrupted channel reports a
+permanent `Fault` instead of handing out bad data.
+
+## Writing a task
+
+Declare the channels in a header that both the job and the task include:
+
+```cpp
+using StatisticsChannel = shm_transport::Latest<SensorStatistics>;
+inline constexpr bg_task::Channel<StatisticsChannel> kStatistics{"robot_sensor_statistics"};
+inline constexpr bg_task::Channel<bg_task::Health> kStatisticsHealth{"robot_statistics_health"};
+```
+
+A task opens its channels in its constructor, and the framework calls `update()` once per period:
+
+```cpp
+class SensorStatisticsTask : public bg_task::Task {
+ public:
+  explicit SensorStatisticsTask(bg_task::Context& context)
+      : statistics_{context.open(robot::kStatistics)} {}
+
+  void update() override { /* read the sensor, write the average */ }
+  // void stop() override;  // optional: runs once when the task is asked to stop
+
+ private:
+  robot::StatisticsChannel::Writer statistics_;
+};
+
+int main() {
+  return bg_task::run<SensorStatisticsTask>(
+      {.period = std::chrono::milliseconds{5}, .health = robot::kStatisticsHealth});
+}
+```
+
+`run` is the whole `main`:
+
+- **Waiting for the job.** `open` waits until the job has created the channel, so the job and the
+  tasks can start in any order.
+- **Stopping.** The task stops after the current update when it receives `SIGTERM` or `SIGINT`, or
+  when the job ends or crashes.
+- **Errors.** An exception ends the task with a message on stderr and a non-zero exit code.
+
+A task that waits on something other than a timer, such as a socket, can pass its own loop to
+`run` instead. That loop must call `Context::heartbeat_and_check_stop()` regularly.
+
+## The job's side
+
+During setup, before the cycle starts, the job creates each channel and attaches its endpoint:
+
+```cpp
+const auto statistics_memory = bg_task::create(robot::kStatistics);
+robot::StatisticsChannel::Reader statistics{*statistics_memory};
+bg_task::TaskMonitor sensor{robot::kStatisticsHealth, 500ms};
+```
+
+In the cycle, `statistics.read(...)` and `sensor.state()` are wait-free. `state()` reports whether
+the task has not started yet, is running, is unresponsive or has stopped. When the job releases
+its channels, the tasks notice and stop.
+
+## Building and testing
+
+The project needs GCC 13 or later, CMake 3.28, and the clang 19 tools for `tidy` and formatting.
+The first configure downloads GoogleTest.
+
+```sh
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
+```
+
+| Preset | What it does |
+|---|---|
+| `release` | Optimized build. |
+| `asan` | AddressSanitizer and UndefinedBehaviorSanitizer. |
+| `tsan` | ThreadSanitizer. The binaries must run under `setarch -R`; `ctest` does this. |
+| `tidy` | Runs clang-tidy during the build. Has no tests. |
+
+Formatting is checked with `cmake --build --preset release --target format-check`.
+
+## Running the example
+
+After a `release` build:
+
+```sh
+./examples/run_example.sh
+```
+
+The launcher starts both tasks and the job:
+
+- **`sensor_statistics`** gives the job a moving average of a simulated sensor.
+- **`parts_recorder`** receives every part the job finishes and writes it to a CSV file, next to
+  its difference from the reference in `examples/data/parts_reference.csv`.
+
+When the job finishes, it prints what it received and how long its cycles took. The tasks then
+stop by themselves.
