@@ -124,6 +124,8 @@ ctest --preset release
 | `tsan` | ThreadSanitizer. The binaries must run under `setarch -R`; `ctest` does this. |
 | `tidy` | Runs clang-tidy during the build. Has no tests. |
 
+All presets treat compiler warnings as errors (`--compile-no-warning-as-error` turns this off).
+`-DBG_TASKS_BUILD_TESTS=OFF` builds without the tests and without downloading GoogleTest.
 Formatting is checked with `cmake --build --preset release --target format-check`.
 
 ## Running the example

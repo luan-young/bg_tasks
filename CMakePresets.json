@@ -2,14 +2,20 @@
   "version": 6,
   "configurePresets": [
     {
-      "name": "release",
+      "name": "base",
+      "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_COMPILE_WARNING_AS_ERROR": "ON" }
+    },
+    {
+      "name": "release",
+      "inherits": "base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
       "name": "asan",
+      "inherits": "base",
       "displayName": "AddressSanitizer and UndefinedBehaviorSanitizer",
-      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
@@ -17,8 +23,8 @@
     },
     {
       "name": "tsan",
+      "inherits": "base",
       "displayName": "ThreadSanitizer (setarch -R: GCC 13's TSan cannot start under this kernel's address randomization)",
-      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_CXX_FLAGS": "-fsanitize=thread",
@@ -27,8 +33,8 @@
     },
     {
       "name": "tidy",
+      "inherits": "base",
       "displayName": "clang-tidy during the build, findings are errors",
-      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "BG_TASKS_CLANG_TIDY": "ON" }
     }
   ],

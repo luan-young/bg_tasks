@@ -1,5 +1,10 @@
 add_library(shm_transport STATIC src/segment.cpp)
+add_library(bg_tasks::shm_transport ALIAS shm_transport)
 target_include_directories(shm_transport PUBLIC include)
+target_compile_features(shm_transport PUBLIC cxx_std_23)
+target_link_libraries(shm_transport PRIVATE bg_tasks::warnings)
 
-add_subdirectory(testing)
-add_subdirectory(tests)
+if(BG_TASKS_BUILD_TESTS)
+  add_subdirectory(testing)
+  add_subdirectory(tests)
+endif()
