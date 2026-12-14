@@ -81,6 +81,10 @@ robot::StatisticsChannel::Reader statistics{*statistics_memory};
 bg_task::TaskMonitor sensor{robot::kStatisticsHealth, 500ms};
 ```
 
+The timeout must be longer than the health channel's heartbeat period: 20 ms, unless the
+channel's declaration sets another with `.heartbeat`. The task beats at that period while it waits
+for its next update.
+
 In the cycle, `statistics.read(...)` and `sensor.state()` are wait-free. `state()` reports whether
 the task has not started yet, is running, is unresponsive or has stopped. When the job releases
 its channels, the tasks notice and stop.

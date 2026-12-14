@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <stdexcept>
 
 #include "shm_transport/shared_memory.hpp"
 #include "task_test.hpp"
@@ -56,6 +57,28 @@ TEST_F(TaskMonitorTest, StoppedIsSeenAtOnceAndIsPermanent) {
   task.mark_stopped();
   EXPECT_EQ(monitor.state(start), TaskState::Stopped);
   EXPECT_EQ(monitor.state(start + 1h), TaskState::Stopped);
+}
+
+}  // namespace
+
+namespace {
+
+using TaskMonitorTimeoutTest = TaskTest;
+using test_channels::kSlowHeartbeat;
+
+// A running task goes up to its channel's heartbeat period without a beat, so a timeout that short
+// would show it as Unresponsive between two beats.
+TEST_F(TaskMonitorTimeoutTest, MustBeLongerThanTheHeartbeatPeriodOfTheChannel) {
+  EXPECT_THROW(TaskMonitor(channels.health(), bg_task::kHeartbeatPeriod), std::invalid_argument)
+      << "the default period";
+  EXPECT_NO_THROW(TaskMonitor(channels.health(), bg_task::kHeartbeatPeriod + 1ns));
+  EXPECT_THROW(TaskMonitor(channels.slow_health(), kSlowHeartbeat), std::invalid_argument);
+  EXPECT_NO_THROW(TaskMonitor(channels.slow_health(), kSlowHeartbeat + 1ns));
+}
+
+TEST_F(TaskMonitorTimeoutTest, HeartbeatPeriodMustBePositive) {
+  const bg_task::Channel<bg_task::Health> channel{.name = channels.health().name, .heartbeat = 0ns};
+  EXPECT_THROW(TaskMonitor(channel, 1s), std::invalid_argument);
 }
 
 }  // namespace

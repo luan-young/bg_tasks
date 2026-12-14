@@ -175,6 +175,17 @@ int run_task(const std::string& name, const Channels& channels) {
   if (name == "MonitoredTaskWithOneHourPeriod") {
     return run<ReportingTask>(monitored_one_hour_period, channels);
   }
+  if (name == "MonitoredWithSlowHeartbeat") {
+    return run<ReportingTask>({.period = 1h, .health = channels.slow_health()}, channels);
+  }
+  if (name == "MonitoredWithLongHeartbeat") {
+    return run<ReportingTask>({.period = 1h, .health = channels.long_health()}, channels);
+  }
+  if (name == "ReportingTaskWithZeroHeartbeat") {
+    return run<ReportingTask>(
+        {.period = kPeriod, .health = {.name = channels.health().name, .heartbeat = 0ns}},
+        channels);
+  }
   if (name == "MonitoredThrowsInUpdate") return run<ThrowsInUpdate>(monitored, channels);
   if (name == "MonitoredHangsInUpdate") return run<HangsInUpdate>(monitored, channels);
   if (name == "MonitoredCustomLoop") {

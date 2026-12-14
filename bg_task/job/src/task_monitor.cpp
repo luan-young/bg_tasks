@@ -1,11 +1,27 @@
 #include "bg_task/task_monitor.hpp"
 
+#include <stdexcept>
+
 #include "bg_task/create_channel.hpp"
 
 namespace bg_task {
+namespace {
+
+// Before the channel is created, so that a rejected monitor does not take its name.
+Channel<Health> checked(const Channel<Health>& channel, std::chrono::nanoseconds timeout) {
+  if (channel.heartbeat <= std::chrono::nanoseconds{0}) {
+    throw std::invalid_argument("the heartbeat period must be positive");
+  }
+  if (timeout <= channel.heartbeat) {
+    throw std::invalid_argument("the timeout must be longer than the heartbeat period");
+  }
+  return channel;
+}
+
+}  // namespace
 
 TaskMonitor::TaskMonitor(const Channel<Health>& channel, std::chrono::nanoseconds timeout)
-    : health_{create_channel(channel)}, timeout_{timeout} {}
+    : health_{create_channel(checked(channel, timeout))}, timeout_{timeout} {}
 
 TaskState TaskMonitor::state(Clock::time_point now) noexcept {
   const Health& health = *health_;

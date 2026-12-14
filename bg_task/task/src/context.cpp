@@ -31,6 +31,10 @@ Context::Context(const Channel<Health>& health) {
   if (error != 0) throw std::system_error(error, std::generic_category(), "pthread_sigmask");
 
   if (health.name != nullptr) {
+    if (health.heartbeat <= std::chrono::nanoseconds{0}) {
+      throw std::invalid_argument("the heartbeat period must be positive");
+    }
+    heartbeat_ = health.heartbeat;
     health_ = &open(health);
     health_->beat();
   }
@@ -55,9 +59,9 @@ bool Context::wait_for_stop_until(Clock::time_point deadline) {
       break;
     }
     // Sleeps in short steps, to keep beating and to notice the end of the job.
-    const auto left = std::clamp(nanoseconds{deadline - Clock::now()}, nanoseconds{0},
-                                 nanoseconds{kHeartbeatPeriod});
-    const timespec timeout{.tv_sec = 0, .tv_nsec = left.count()};
+    const auto left = std::clamp(nanoseconds{deadline - Clock::now()}, nanoseconds{0}, heartbeat_);
+    const auto seconds = std::chrono::floor<std::chrono::seconds>(left);
+    const timespec timeout{.tv_sec = seconds.count(), .tv_nsec = (left - seconds).count()};
     if (::sigtimedwait(&signals, nullptr, &timeout) > 0) {
       stop_requested_ = true;
     } else if (errno != EAGAIN && errno != EINTR) {

@@ -66,6 +66,7 @@ Design decisions in the task interface, and why:
 - `Task` has a constructor, `update()` and `stop()`, and no `init`/`start` hooks. Without pause and resume, extra hooks always run back to back. Endpoints cannot be default constructed or moved, so an `init()` would force `std::optional` members.
 - There is no separate class for a task that owns its loop: it passes a function to `run` and calls `Context::heartbeat_and_check_stop()`, which beats and checks for a stop in one call, so neither can be forgotten.
 - `Task` is not a template. Only `Context::open` sees a channel's type.
+- The heartbeat period is part of the health channel's declaration (`.heartbeat`, default `kHeartbeatPeriod`), so the task and the job's `TaskMonitor` read it from the same header, and `TaskMonitor` rejects a timeout that is not longer than it. A task without a health channel keeps the default, which also sets how soon it notices the end of the job.
 
 Left out (to be presented as such):
 

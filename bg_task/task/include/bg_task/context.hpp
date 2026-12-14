@@ -55,11 +55,11 @@ class Context {
 
  private:
   static constexpr std::chrono::milliseconds kOpenRetryPeriod{10};
-  static constexpr std::chrono::milliseconds kHeartbeatPeriod{20};
 
   friend int run(const std::function<void(Context&)>& body, const Channel<Health>& health);
 
-  // Blocks the stop signals and, if the channel has a name, starts reporting health.
+  // Blocks the stop signals and, if the channel has a name, starts reporting health at its
+  // heartbeat period.
   explicit Context(const Channel<Health>& health);
   ~Context();  // Reports that the task has stopped.
 
@@ -68,7 +68,8 @@ class Context {
   [[noreturn]] static void throw_open_error(const char* channel, shm_transport::OpenError error);
 
   bool stop_requested_ = false;
-  Health* health_ = nullptr;  // Null if nobody monitors this task.
+  Health* health_ = nullptr;                               // Null if nobody monitors this task.
+  std::chrono::nanoseconds heartbeat_ = kHeartbeatPeriod;  // The longest step of a sleep.
 
   // One per open channel: is its creator alive? Each also keeps its channel mapped.
   std::vector<std::move_only_function<bool() const>> job_checks_;

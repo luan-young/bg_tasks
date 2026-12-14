@@ -3,8 +3,10 @@
 #include <signal.h>
 
 #include <chrono>
+#include <cstdint>
 #include <thread>
 
+#include "bg_task/create_channel.hpp"
 #include "bg_task/task_monitor.hpp"
 #include "shm_transport_testing/deadline.hpp"
 #include "task_test.hpp"
@@ -82,6 +84,32 @@ TEST_F(HealthTest, KilledTaskIsUnresponsive) {
   EXPECT_TRUE(becomes(TaskState::Running));
   task.send(SIGKILL);
   EXPECT_TRUE(becomes(TaskState::Unresponsive));
+}
+
+// Counts beats between updates, so the task's period is one hour.
+TEST_F(HealthTest, TaskBeatsAtTheHeartbeatPeriodOfItsChannel) {
+  using test_channels::kSlowHeartbeat;
+  const auto memory = bg_task::create_channel(channels.slow_health());
+  const bg_task::Health& health = *memory;
+  const auto task = start_task("MonitoredWithSlowHeartbeat");
+  wait_for_updates(1);
+
+  const std::uint32_t before = health.beats();
+  std::this_thread::sleep_for(5 * kSlowHeartbeat);
+  // A busy machine can only make it fewer. The default period would give 50.
+  EXPECT_LE(health.beats() - before, 6U);
+}
+
+// Two more beats take at least one whole sleep between updates.
+TEST_F(HealthTest, TaskWithAHeartbeatPeriodOfSecondsKeepsBeating) {
+  const auto memory = bg_task::create_channel(channels.long_health());
+  const bg_task::Health& health = *memory;
+  const auto task = start_task("MonitoredWithLongHeartbeat");
+  wait_for_updates(1);
+
+  const std::uint32_t before = health.beats();
+  EXPECT_TRUE(shm_transport_testing::eventually([&] { return health.beats() - before >= 2; }));
+  EXPECT_FALSE(health.stopped());
 }
 
 TEST_F(HealthTest, HangingTaskIsUnresponsive) {

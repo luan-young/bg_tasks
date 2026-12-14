@@ -63,6 +63,13 @@ TEST_F(OptionsTest, PeriodMustBePositive) {
   EXPECT_THAT(task.error_output(), HasSubstr("period must be positive"));
 }
 
+// Checked before the task waits for the job, which never creates the channel here.
+TEST_F(OptionsTest, HeartbeatPeriodMustBePositive) {
+  auto task = start_task("ReportingTaskWithZeroHeartbeat");
+  EXPECT_EQ(task.exit_code(), 1);
+  EXPECT_THAT(task.error_output(), HasSubstr("heartbeat period must be positive"));
+}
+
 using SecondTaskTest = ReportingTaskTest;
 
 TEST_F(SecondTaskTest, IsRefusedAndTheFirstKeepsRunning) {
