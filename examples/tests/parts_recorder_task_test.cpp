@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-#include "bg_task/channel.hpp"
+#include "bg_task/create_channel.hpp"
 #include "bg_task_testing/task_process.hpp"
 #include "files_test.hpp"
 #include "robot_channels.hpp"
@@ -37,9 +37,9 @@ class PartsRecorderTaskTest : public FilesTest {
   std::string output = directory / "recorded.csv";
 
   std::optional<shm_transport::SharedMemory<robot::PartsChannel>> parts_memory{
-      bg_task::create(robot::kParts)};
+      bg_task::create_channel(robot::kParts)};
   std::optional<shm_transport::SharedMemory<bg_task::Health>> health_memory{
-      bg_task::create(robot::kRecorderHealth)};
+      bg_task::create_channel(robot::kRecorderHealth)};
   robot::PartsChannel::Producer parts{**parts_memory};
 };
 

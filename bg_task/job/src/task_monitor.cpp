@@ -1,9 +1,11 @@
 #include "bg_task/task_monitor.hpp"
 
+#include "bg_task/create_channel.hpp"
+
 namespace bg_task {
 
 TaskMonitor::TaskMonitor(const Channel<Health>& channel, std::chrono::nanoseconds timeout)
-    : health_{create(channel)}, timeout_{timeout} {}
+    : health_{create_channel(channel)}, timeout_{timeout} {}
 
 TaskState TaskMonitor::state(Clock::time_point now) noexcept {
   const Health& health = *health_;

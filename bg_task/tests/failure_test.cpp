@@ -49,7 +49,7 @@ using OpenFailureTest = TaskTest;
 TEST_F(OpenFailureTest, ChannelHasAnotherType) {
   // The job creates a Sums channel under the name where the task expects Events.
   const char* name = channels.events().name;
-  const auto memory = bg_task::create(bg_task::Channel<Sums>{name});
+  const auto memory = bg_task::create_channel(bg_task::Channel<Sums>{name});
   auto task = start_task("ReportingTask");
   EXPECT_EQ(task.exit_code(), 1);
   EXPECT_THAT(task.error_output(), HasSubstr(name));

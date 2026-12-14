@@ -3,7 +3,7 @@ add_executable(examples_tests
   parts_recorder_task_test.cpp
   sensor_statistics_task_test.cpp)
 target_include_directories(examples_tests PRIVATE .. ../work/tests)
-target_link_libraries(examples_tests PRIVATE bg_task_testing robot_work GTest::gmock_main)
+target_link_libraries(examples_tests PRIVATE bg_task_job bg_task_testing robot_work GTest::gmock_main)
 target_compile_definitions(examples_tests PRIVATE
   PROGRAM_DIRECTORY="$<TARGET_FILE_DIR:robot_job>"
   LAUNCHER="${CMAKE_CURRENT_SOURCE_DIR}/../run_example.sh")

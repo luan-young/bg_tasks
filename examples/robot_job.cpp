@@ -11,7 +11,7 @@
 #include <iostream>
 #include <thread>
 
-#include "bg_task/channel.hpp"
+#include "bg_task/create_channel.hpp"
 #include "bg_task/task_monitor.hpp"
 #include "robot_channels.hpp"
 #include "robot_work/production_line.hpp"
@@ -58,8 +58,8 @@ void wait_for_tasks(TaskMonitor& first, TaskMonitor& second) {
 void run_job(const char* reference) {
   // Setup: everything that can block or allocate happens here.
   robot::ProductionLine line{robot::read_reference(reference)};
-  const auto parts_memory = bg_task::create(robot::kParts);
-  const auto statistics_memory = bg_task::create(robot::kStatistics);
+  const auto parts_memory = bg_task::create_channel(robot::kParts);
+  const auto statistics_memory = bg_task::create_channel(robot::kStatistics);
   robot::PartsChannel::Producer parts{*parts_memory};
   robot::StatisticsChannel::Reader statistics_reader{*statistics_memory};
   TaskMonitor recorder{robot::kRecorderHealth, kTaskTimeout};

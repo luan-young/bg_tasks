@@ -30,7 +30,7 @@ class JobEndTest : public TaskTest {
 };
 
 TEST_F(JobEndTest, TaskStopsWhenTheJobReleasesItsChannels) {
-  std::optional memory{bg_task::create(channels.numbers())};
+  std::optional memory{bg_task::create_channel(channels.numbers())};
   auto task = start_task("PrintingTaskWithOneHourPeriod");
   ASSERT_TRUE(has_started(task));
   memory.reset();
@@ -40,7 +40,7 @@ TEST_F(JobEndTest, TaskStopsWhenTheJobReleasesItsChannels) {
 
 TEST_F(JobEndTest, TaskStopsWhenTheJobIsKilled) {
   ChildProcess job{[&] {
-    const auto memory = bg_task::create(channels.numbers());
+    const auto memory = bg_task::create_channel(channels.numbers());
     while (true) ::pause();
   }};
   auto task = start_task("PrintingTaskWithOneHourPeriod");

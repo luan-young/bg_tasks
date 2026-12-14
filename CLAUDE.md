@@ -18,7 +18,7 @@ The original assignment is in `docs/interview_task.md`. Read it before making de
 - Data flows both ways, with at least two example tasks: one that gives data to the job and one that receives data from it.
 - The presentation must cover assumptions, alternatives considered, what was left out, and evidence that the framework works. Raise these with the user when a design decision creates one.
 
-**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and the task interface in `bg_task/` (`Task`, `Context`, `Channel`, `run`, `TaskMonitor`) and `examples/` are implemented. Update this line as components land.
+**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and `bg_task/` (`Channel`, `Health`; `create_channel`, `TaskMonitor` for the job; `Task`, `Context`, `run` for a task) and `examples/` are implemented. Update this line as components land.
 
 ## Workflow: TDD with an approval gate
 
@@ -33,12 +33,15 @@ Approval covers only the tests that were shown; the next component starts again 
 ## Architecture
 
 - `shm_transport/`: library for the shared memory communication. Owns the wait-free transport and knows nothing about tasks.
-- `bg_task/`: library for the customizable background tasks. Owns the task interface and the loop that runs a task in its own executable. Depends on `shm_transport`.
+- `bg_task/`: the customizable background tasks, as three libraries so that each program sees only its own side. All keep their headers under `bg_task/` and their code in namespace `bg_task`, and all depend on `shm_transport`:
+  - `common/` (`bg_task_common`, header-only): what the job and its tasks share, `Channel` and `Health`.
+  - `job/` (`bg_task_job`): for the job, `create_channel` and `TaskMonitor`. Only setup code and wait-free calls.
+  - `task/` (`bg_task_task`): for a task's program, `Task`, `Context` and `run`, the loop that runs a task in its own executable. It blocks signals and sleeps, so the job must never link it.
 - `examples/`: the `robot_job` program, which simulates the job, one executable per example task, and the launcher `run_example.sh`. Example tasks live here, not in `bg_task/`. What they do is plain C++ in `examples/work/`, which must not link the framework; the `*_task.cpp` files only connect it to the channels.
 
 The job never forks or spawns a task. A launcher (script or systemd) starts and stops all the executables, in any start order.
 
-Each library keeps public headers in `include/<library>/`, sources in `src/`, its own tests in `tests/`, and fakes, mocks and test helpers in `testing/` (header-only target `<library>_testing`, which only test executables may link). Source files are listed explicitly in the `CMakeLists.txt` files, so add new ones there.
+Each library keeps public headers in `include/<library>/` (for `bg_task`, in `<side>/include/bg_task/`), sources in `src/` (`<side>/src/`), its own tests in `tests/`, and fakes, mocks and test helpers in `testing/` (header-only target `<library>_testing`, which only test executables may link). Source files are listed explicitly in the `CMakeLists.txt` files, so add new ones there.
 
 Each main class or function gets its own header, and its definitions go in the `.cpp` of the same name (`context.hpp`, `context.cpp`). Only small helpers tightly coupled to it may share the file.
 

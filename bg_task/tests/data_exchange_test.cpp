@@ -17,8 +17,8 @@ using DataExchangeTest = TaskTest;
 
 TEST_F(DataExchangeTest, TaskReceivesNumbersAndReturnsTheirSum) {
   auto task = start_task("SumTask");  // Before the channels exist, so it has to wait for them.
-  const auto numbers_memory = bg_task::create(channels.numbers());
-  const auto sums_memory = bg_task::create(channels.sums());
+  const auto numbers_memory = bg_task::create_channel(channels.numbers());
+  const auto sums_memory = bg_task::create_channel(channels.sums());
   Numbers::Producer numbers{*numbers_memory};
   Sums::Reader sums{*sums_memory};
 
@@ -32,8 +32,8 @@ TEST_F(DataExchangeTest, TaskReceivesNumbersAndReturnsTheirSum) {
 }
 
 TEST_F(DataExchangeTest, JobCanStillUseItsChannelsAfterTheTaskIsKilled) {
-  const auto numbers_memory = bg_task::create(channels.numbers());
-  const auto sums_memory = bg_task::create(channels.sums());
+  const auto numbers_memory = bg_task::create_channel(channels.numbers());
+  const auto sums_memory = bg_task::create_channel(channels.sums());
   Numbers::Producer numbers{*numbers_memory};
   Sums::Reader sums{*sums_memory};
   auto task = start_task("SumTask");

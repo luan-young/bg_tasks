@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "bg_task/channel.hpp"
+#include "bg_task/create_channel.hpp"
 #include "bg_task_testing/task_process.hpp"
 #include "shm_transport_testing/deadline.hpp"
 #include "test_channels.hpp"
@@ -82,7 +82,8 @@ class ReportingTaskTest : public TaskTest {
     if (!reported) throw std::runtime_error("the task did not report the expected calls in time");
   }
 
-  shm_transport::SharedMemory<test_channels::Events> memory_ = bg_task::create(channels.events());
+  shm_transport::SharedMemory<test_channels::Events> memory_ =
+      bg_task::create_channel(channels.events());
   test_channels::Events::Consumer consumer_{*memory_};
   std::vector<test_channels::Event> events_;
 };
