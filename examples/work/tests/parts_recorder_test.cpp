@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "files_test.hpp"
+#include "robot_work_testing/files_test.hpp"
 
 namespace {
 

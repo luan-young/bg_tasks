@@ -6,4 +6,5 @@ add_library(robot_work STATIC
   src/reference_file.cpp)
 target_include_directories(robot_work PUBLIC include)
 
+add_subdirectory(testing)
 add_subdirectory(tests)

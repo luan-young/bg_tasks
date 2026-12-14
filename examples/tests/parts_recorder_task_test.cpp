@@ -7,8 +7,8 @@
 
 #include "bg_task/create_channel.hpp"
 #include "bg_task_testing/task_process.hpp"
-#include "files_test.hpp"
 #include "robot_channels.hpp"
+#include "robot_work_testing/files_test.hpp"
 #include "shm_transport_testing/deadline.hpp"
 
 namespace {
