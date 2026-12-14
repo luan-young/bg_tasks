@@ -21,7 +21,8 @@ namespace bg_task_testing {
 /// A task running as its own program, started as a launcher would. Killed on destruction.
 class TaskProcess {
  public:
-  explicit TaskProcess(std::vector<std::string> command) : stderr_{std::tmpfile()} {
+  /// @param input If not negative, a file descriptor that becomes the program's stdin.
+  explicit TaskProcess(std::vector<std::string> command, int input = -1) : stderr_{std::tmpfile()} {
     if (stderr_ == nullptr) throw std::system_error(errno, std::generic_category(), "tmpfile");
     std::vector<char*> arguments;
     arguments.reserve(command.size() + 1);
@@ -31,6 +32,7 @@ class TaskProcess {
     posix_spawn_file_actions_t actions;
     ::posix_spawn_file_actions_init(&actions);
     ::posix_spawn_file_actions_adddup2(&actions, ::fileno(stderr_), STDERR_FILENO);
+    if (input >= 0) ::posix_spawn_file_actions_adddup2(&actions, input, STDIN_FILENO);
     const int error =
         ::posix_spawn(&pid_, arguments.front(), &actions, nullptr, arguments.data(), environ);
     ::posix_spawn_file_actions_destroy(&actions);

@@ -18,7 +18,7 @@ The original assignment is in `docs/interview_task.md`. Read it before making de
 - Data flows both ways, with at least two example tasks: one that gives data to the job and one that receives data from it.
 - The presentation must cover assumptions, alternatives considered, what was left out, and evidence that the framework works. Raise these with the user when a design decision creates one.
 
-**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and `bg_task/` (`Channel`, `Health`; `create_endpoint`, `create_channel`, `TaskMonitor` for the job; `Task`, `Context`, `run` for a task) and `examples/` are implemented. Update this line as components land.
+**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and `bg_task/` (`Channel`, `Health`; `create_endpoint`, `create_channel`, `TaskMonitor` for the job; `Task`, `Context`, `run` for a task) and `examples/` (including `keyboard_sensor`, the custom-loop example) are implemented. Update this line as components land.
 
 ## Workflow: TDD with an approval gate
 

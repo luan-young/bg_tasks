@@ -71,8 +71,22 @@ int main() {
   when the job ends or crashes.
 - **Errors.** An exception ends the task with a message on stderr and a non-zero exit code.
 
-A task that waits on something other than a timer, such as a socket, can pass its own loop to
-`run` instead. That loop must call `Context::heartbeat_and_check_stop()` regularly.
+A task that waits on something other than a timer, such as a socket or the keyboard, can pass its
+own loop to `run` instead. That loop must call `Context::heartbeat_and_check_stop()` at least once
+per heartbeat period, so every blocking call in it needs a timeout. From
+`examples/keyboard_sensor_task.cpp`:
+
+```cpp
+void read_keys_and_sensor(bg_task::Context& context) {
+  robot::StatisticsChannel::Writer statistics{context.open(robot::kStatistics)};
+  // ...
+  while (!context.heartbeat_and_check_stop()) {
+    // read the sensor every 5 ms, and in between wait for a key until the next reading
+  }
+}
+
+int main() { return bg_task::run(read_keys_and_sensor, robot::kStatisticsHealth); }
+```
 
 ## The job's side
 
@@ -128,3 +142,14 @@ The launcher starts both tasks and the job:
 
 When the job finishes, it prints what it received and how long its cycles took. The tasks then
 stop by themselves.
+
+`SENSOR=keyboard_sensor ./examples/run_example.sh` replaces `sensor_statistics` with
+**`keyboard_sensor`**, the same task with a custom loop: `i` and `d` raise and lower the
+temperature by 1 degree, and `q` ends the task, which the job then reports as stopped. The job runs
+for about 3 s with the default reference file. `examples/data/parts_reference_1min.csv` keeps it
+running for 1 minute, with 20 parts:
+
+```sh
+SENSOR=keyboard_sensor ./examples/run_example.sh build/release/examples \
+    examples/data/parts_reference_1min.csv
+```
