@@ -10,7 +10,7 @@
 
 namespace shm_transport_testing {
 
-// Runs a function in a forked process until it returns or is killed.
+/// Runs a function in a forked process until it returns or is killed.
 class ChildProcess {
  public:
   template <typename Body>

@@ -4,7 +4,7 @@
 
 namespace robot {
 
-// Stands in for real hardware: random values around 20, with a standard deviation of 0.5.
+/// Stands in for real hardware: random values around 20, with a standard deviation of 0.5.
 class SimulatedSensor {
  public:
   double read() { return distribution_(generator_); }

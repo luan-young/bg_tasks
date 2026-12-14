@@ -9,26 +9,28 @@
 
 namespace shm_transport {
 
+/// Result of Latest::Reader::read().
 enum class ReadStatus : std::uint8_t {
-  Unset,  // Nothing has been written yet. The output is untouched.
-  Fresh,  // The output holds a value this reader had not seen.
-  Stale,  // Nothing new since the last read. The output holds the same value again.
-  Fault,  // The shared state is corrupt. The output is untouched. Permanent.
+  Unset,  ///< Nothing has been written yet. The output is untouched.
+  Fresh,  ///< The output holds a value this reader had not seen.
+  Stale,  ///< Nothing new since the last read. The output holds the same value again.
+  Fault,  ///< The shared state is corrupt. The output is untouched. Permanent.
 };
 
+/// Result of Latest::Writer::write().
 enum class WriteStatus : std::uint8_t {
-  Ok,     // Published. Replaces the previous value, whether or not it was read.
-  Fault,  // The shared state is corrupt. Permanent.
+  Ok,     ///< Published. Replaces the previous value, whether or not it was read.
+  Fault,  ///< The shared state is corrupt. Permanent.
 };
 
-// Wait-free channel that keeps only the newest value, for one writer and one reader.
-//
-// The Latest object itself lives in shared memory. Each side attaches one Writer or Reader, which
-// keeps its own state in private memory, out of reach of a misbehaving peer.
-//
-// Triple buffer: the writer owns one slot, the reader owns one, and the third is in the middle.
-// Each side swaps its own slot with the middle one in a single atomic exchange, so neither ever
-// waits for the other and no slot is ever accessed by both.
+/// Wait-free channel that keeps only the newest value, for one writer and one reader.
+///
+/// The Latest object lives in shared memory. Each side attaches one Writer or Reader, which keeps
+/// its own state in private memory, out of reach of a misbehaving peer.
+///
+/// Triple buffer: the writer owns one slot, the reader owns one, and the third is in the middle.
+/// Each side swaps its slot with the middle one in a single atomic exchange, so neither ever waits
+/// for the other and no slot is accessed by both.
 template <Shareable T>
 class Latest {
  public:
@@ -36,13 +38,14 @@ class Latest {
   Latest(const Latest&) = delete;
   Latest& operator=(const Latest&) = delete;
 
-  // At most one per channel, over the channel's whole lifetime.
+  /// The writing side. At most one per channel, over the channel's whole lifetime.
   class Writer {
    public:
     explicit Writer(Latest& channel) noexcept : channel_{channel} {}
     Writer(const Writer&) = delete;
     Writer& operator=(const Writer&) = delete;
 
+    /// Publishes @p value.
     [[nodiscard]] WriteStatus write(const T& value) noexcept {
       if (faulted_) return WriteStatus::Fault;
       channel_.slots_[own_].value = value;
@@ -64,13 +67,14 @@ class Latest {
     bool faulted_ = false;
   };
 
-  // At most one per channel, over the channel's whole lifetime.
+  /// The reading side. At most one per channel, over the channel's whole lifetime.
   class Reader {
    public:
     explicit Reader(Latest& channel) noexcept : channel_{channel} {}
     Reader(const Reader&) = delete;
     Reader& operator=(const Reader&) = delete;
 
+    /// Copies the newest value into @p out.
     [[nodiscard]] ReadStatus read(T& out) noexcept {
       if (faulted_) return ReadStatus::Fault;
       ReadStatus status = has_value_ ? ReadStatus::Stale : ReadStatus::Unset;
@@ -105,13 +109,13 @@ class Latest {
   static constexpr std::size_t kSlots = 3;
   static constexpr std::size_t kCacheLine = 64;
 
-  // False if `middle` could not have come from a correct peer, given the slot this side owns.
+  /// False if @p middle could not have come from a correct peer, given the slot this side owns.
   static constexpr bool can_take(std::uint32_t middle, std::uint32_t own) noexcept {
     const std::uint32_t index = middle & kIndexMask;
     return (middle & ~(kIndexMask | kFresh)) == 0 && index < kSlots && index != own;
   }
 
-  // Own cache lines, so one side's writes do not slow down the other.
+  /// On its own cache lines, so one side's writes do not slow down the other.
   struct alignas(kCacheLine) alignas(T) Slot {
     T value{};
   };

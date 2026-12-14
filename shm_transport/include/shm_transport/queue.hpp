@@ -9,25 +9,28 @@
 
 namespace shm_transport {
 
+/// Result of Queue::Producer::push().
 enum class PushStatus : std::uint8_t {
-  Ok,     // Queued.
-  Full,   // Rejected and counted in dropped(). Queued values are untouched.
-  Fault,  // The shared state is corrupt. Permanent.
+  Ok,     ///< Queued.
+  Full,   ///< Rejected and counted in dropped(). Queued values are untouched.
+  Fault,  ///< The shared state is corrupt. Permanent.
 };
 
+/// Result of Queue::Consumer::pop().
 enum class PopStatus : std::uint8_t {
-  Ok,     // The output holds the oldest queued value, now removed.
-  Empty,  // Nothing is queued. The output is untouched.
-  Fault,  // The shared state is corrupt. The output is untouched. Permanent.
+  Ok,     ///< The output holds the oldest queued value, now removed.
+  Empty,  ///< Nothing is queued. The output is untouched.
+  Fault,  ///< The shared state is corrupt. The output is untouched. Permanent.
 };
 
-// Wait-free FIFO channel holding up to N values, for one producer and one consumer.
-//
-// The Queue object itself lives in shared memory. Each side attaches one Producer or Consumer,
-// which keeps its own state in private memory, out of reach of a misbehaving peer.
-//
-// Ring buffer: pushed_ and popped_ only grow, and only their own side writes them. Their difference
-// is the number of queued values, so anything above N means the shared state is corrupt.
+/// Wait-free FIFO channel holding up to N values, for one producer and one consumer.
+///
+/// The Queue object lives in shared memory. Each side attaches one Producer or Consumer, which
+/// keeps its own state in private memory, out of reach of a misbehaving peer.
+///
+/// Ring buffer: pushed_ and popped_ only grow, and only their own side writes them. Their
+/// difference is the number of queued values, so anything above N means the shared state is
+/// corrupt.
 template <Shareable T, std::size_t N>
   requires(N > 0)
 class Queue {
@@ -36,13 +39,14 @@ class Queue {
   Queue(const Queue&) = delete;
   Queue& operator=(const Queue&) = delete;
 
-  // At most one per channel, over the channel's whole lifetime.
+  /// The producing side. At most one per channel, over the channel's whole lifetime.
   class Producer {
    public:
     explicit Producer(Queue& channel) noexcept : channel_{channel} {}
     Producer(const Producer&) = delete;
     Producer& operator=(const Producer&) = delete;
 
+    /// Appends @p value, or rejects it if the queue is full.
     [[nodiscard]] PushStatus push(const T& value) noexcept {
       if (faulted_) return PushStatus::Fault;
       // Acquire waits for the consumer's last access to the slots it freed.
@@ -67,13 +71,14 @@ class Queue {
     bool faulted_ = false;
   };
 
-  // At most one per channel, over the channel's whole lifetime.
+  /// The consuming side. At most one per channel, over the channel's whole lifetime.
   class Consumer {
    public:
     explicit Consumer(Queue& channel) noexcept : channel_{channel} {}
     Consumer(const Consumer&) = delete;
     Consumer& operator=(const Consumer&) = delete;
 
+    /// Moves the oldest queued value into @p out.
     [[nodiscard]] PopStatus pop(T& out) noexcept {
       if (faulted_) return PopStatus::Fault;
       // Acquire makes the values behind pushed_ visible.
@@ -88,7 +93,7 @@ class Queue {
       return PopStatus::Ok;
     }
 
-    // Pushes rejected with Full so far, so the consumer knows its data has gaps.
+    /// Pushes rejected with Full so far, so the consumer knows its data has gaps.
     [[nodiscard]] std::uint64_t dropped() const noexcept {
       return channel_.dropped_.load(std::memory_order_relaxed);
     }

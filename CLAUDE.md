@@ -43,6 +43,8 @@ The job never forks or spawns a task. A launcher (script or systemd) starts and 
 
 Each library keeps public headers in `include/<library>/` (for `bg_task`, in `<side>/include/bg_task/`), sources in `src/` (`<side>/src/`), its own tests in `tests/`, and fakes, mocks and test helpers in `testing/` (header-only target `<library>_testing`, which only test executables may link). Source files are listed explicitly in the `CMakeLists.txt` files, so add new ones there.
 
+Comments are concise and in Doxygen style. `///` documents a declaration (what it is, its contract, why the interface is so); the first sentence is the brief, and `@param`, `@return`, `@throws` appear only when they add something. Examples go in `@code`/`@endcode`, members and enumerators use a trailing `///<`, and a file-level comment starts with `/// @file`. `//` is for implementation notes: inside bodies, notes covering several declarations, and test `.cpp` files.
+
 Each main class or function gets its own header, and its definitions go in the `.cpp` of the same name (`context.hpp`, `context.cpp`). Only small helpers tightly coupled to it may share the file.
 
 The transport offers two channel types, each for one writer and one reader; a task picks one per direction:

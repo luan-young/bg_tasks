@@ -9,7 +9,7 @@
 #include "shm_transport/latest.hpp"
 #include "shm_transport/queue.hpp"
 
-// What the tests and the tasks in test_tasks.cpp share.
+/// What the tests and the tasks in test_tasks.cpp share.
 namespace test_channels {
 
 // SumTask receives numbers and returns their sum.
@@ -24,18 +24,18 @@ using Sums = shm_transport::Latest<Sum>;
 enum class Call : std::uint8_t { Constructed, Updated, Stopped, Destroyed };
 struct Event {
   Call call;
-  std::chrono::steady_clock::time_point time;  // The same clock in every process.
+  std::chrono::steady_clock::time_point time;  ///< The same clock in every process.
 };
 using Events = shm_transport::Queue<Event, 1024>;
 
 constexpr std::chrono::milliseconds kPeriod{10};
 
-// For the health channel that is not on the default heartbeat.
+/// For the health channel that is not on the default heartbeat.
 constexpr std::chrono::milliseconds kSlowHeartbeat{200};
-// Longer than a second, so that a sleep has both seconds and nanoseconds.
+/// Longer than a second, so that a sleep has both seconds and nanoseconds.
 constexpr std::chrono::milliseconds kLongHeartbeat{1250};
 
-// The names start with a prefix that is unique to each test, so tests can run in parallel.
+/// The names start with a prefix that is unique to each test, so tests can run in parallel.
 class Channels {
  public:
   explicit Channels(const std::string& prefix)

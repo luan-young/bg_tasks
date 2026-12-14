@@ -8,8 +8,8 @@
 
 namespace bg_task {
 
-// The job's endpoint of a channel, together with the shared memory it lives in, so that neither
-// can outlive the other. Use create_endpoint to make one.
+/// The job's endpoint of a channel, together with the shared memory it lives in, so that neither
+/// outlives the other. Made by create_endpoint().
 template <typename Endpoint, typename T>
   requires std::constructible_from<Endpoint, T&>
 class JobEndpoint : private shm_transport::SharedMemory<T>, public Endpoint {
@@ -22,11 +22,13 @@ class JobEndpoint : private shm_transport::SharedMemory<T>, public Endpoint {
       : Memory{create_channel(channel)}, Endpoint{*static_cast<Memory&>(*this)} {}
 };
 
-// Creates the channel and attaches the job's endpoint to it, in setup. The result is the endpoint,
-// for use in the cycle, and removes the channel when destroyed:
-//
-//   auto parts = bg_task::create_endpoint<robot::PartsChannel::Producer>(robot::kParts);
-//   parts.push(part);
+/// Creates a channel and attaches the job's endpoint to it, in setup:
+/// @code
+/// auto parts = bg_task::create_endpoint<robot::PartsChannel::Producer>(robot::kParts);
+/// parts.push(part);  // In the cycle.
+/// @endcode
+/// @return The endpoint. Destroying it removes the channel.
+/// @throws std::system_error if a live process holds the name.
 template <typename Endpoint, typename T>
 [[nodiscard]] JobEndpoint<Endpoint, T> create_endpoint(const Channel<T>& channel) {
   return JobEndpoint<Endpoint, T>{channel};

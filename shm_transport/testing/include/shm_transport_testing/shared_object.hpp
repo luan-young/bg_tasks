@@ -8,7 +8,7 @@
 
 namespace shm_transport_testing {
 
-// A T in memory that stays shared with processes forked afterwards.
+/// A T in memory that stays shared with processes forked afterwards.
 template <typename T>
 class SharedObject {
  public:

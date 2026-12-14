@@ -5,7 +5,7 @@
 
 namespace shm_transport_testing {
 
-// Keeps concurrent tests from hanging when the code under test misbehaves.
+/// Keeps concurrent tests from hanging when the code under test misbehaves.
 class Deadline {
  public:
   bool expired() const { return std::chrono::steady_clock::now() >= end_; }
@@ -15,7 +15,7 @@ class Deadline {
       std::chrono::steady_clock::now() + std::chrono::seconds{5};
 };
 
-// Waits for a condition. False if it does not hold before the deadline.
+/// Waits for a condition. False if it does not hold before the deadline.
 template <typename Condition>
 bool eventually(Condition condition) {
   const Deadline deadline;

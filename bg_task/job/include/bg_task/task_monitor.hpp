@@ -9,31 +9,33 @@
 
 namespace bg_task {
 
+/// A task's state as the job sees it.
 enum class TaskState : std::uint8_t {
-  NotStarted,    // No sign of life yet.
-  Running,       // It gave a sign of life within the timeout.
-  Unresponsive,  // It gave none for longer than that: it crashed or hangs, or an update is too
-                 // slow. Goes back to Running if it recovers.
-  Stopped,       // It ended by itself, after a stop request or an exception. Permanent.
+  NotStarted,    ///< No sign of life yet.
+  Running,       ///< A sign of life within the timeout.
+  Unresponsive,  ///< None for longer: crashed, hung or a slow update. Running again on recovery.
+  Stopped,       ///< Ended by itself, after a stop request or an exception. Permanent.
 };
 
-// The job's view of one task.
+/// The job's view of one task, through its health channel.
 class TaskMonitor {
  public:
   using Clock = std::chrono::steady_clock;
 
-  // Creates the channel, so this belongs in setup. The task beats at least once per heartbeat
-  // period of the channel, but not during an update. The timeout must therefore be longer than that
-  // period plus the slowest update plus the longest time the system may leave the task's process
-  // waiting for a CPU. That last delay has no bound for a low-priority task under load, so no
-  // timeout rules out a false Unresponsive; it only makes it rarer, at the cost of noticing a real
-  // hang later. A false Unresponsive ends at the next beat.
-  //
-  // Throws std::invalid_argument if the heartbeat period is not positive or the timeout is not
-  // longer than it.
+  /// Creates the health channel, so it belongs in setup.
+  ///
+  /// The task beats at least once per heartbeat period, but not during an update. The timeout must
+  /// exceed that period plus the slowest update plus the longest time the task's process may wait
+  /// for a CPU. That delay is unbounded under load, so a longer timeout only makes a false
+  /// Unresponsive rarer, at the cost of noticing a real hang later. A false one ends at the next
+  /// beat.
+  ///
+  /// @throws std::invalid_argument if the heartbeat period is not positive or the timeout is not
+  ///         longer than it.
+  /// @throws std::system_error if a live process holds the channel's name.
   TaskMonitor(const Channel<Health>& channel, std::chrono::nanoseconds timeout);
 
-  // Wait-free, for use in the cycle.
+  /// The task's state at @p now. Wait-free, for the cycle.
   [[nodiscard]] TaskState state(Clock::time_point now = Clock::now()) noexcept;
 
  private:
@@ -44,7 +46,7 @@ class TaskMonitor {
   bool started_ = false;
   bool stopped_ = false;
   std::uint32_t last_beats_ = 0;
-  Clock::time_point last_change_;  // When last_beats_ was seen to change.
+  Clock::time_point last_change_;  ///< When last_beats_ was seen to change.
 };
 
 }  // namespace bg_task

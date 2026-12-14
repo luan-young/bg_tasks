@@ -2,10 +2,11 @@
 
 namespace bg_task {
 
-// Names a channel and fixes its type. Declare each one once, in a header that both the job and the
-// task include:
-//
-//   inline constexpr bg_task::Channel<Latest<ForceStat>> kForceStat{"force_stat"};
+/// Names a channel and fixes its type. Declare each once, in a header shared by the job and the
+/// task:
+/// @code
+/// inline constexpr bg_task::Channel<Latest<ForceStat>> kForceStat{"force_stat"};
+/// @endcode
 template <typename T>
 struct Channel {
   using Type = T;

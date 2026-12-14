@@ -11,11 +11,11 @@
 
 namespace bg_task {
 
-// Thrown by Context::open. Not a std::exception, so that a task handling its own errors does not
-// swallow it.
+/// Thrown by Context::open() when the task must stop. Not a std::exception, so that a task
+/// handling its own errors does not swallow it.
 struct StopRequested {};
 
-// Connects a task to the framework. It outlives the task.
+/// Connects a task to the framework. Made by run(), and outlives the task.
 class Context {
  public:
   using Clock = std::chrono::steady_clock;
@@ -23,12 +23,11 @@ class Context {
   Context(const Context&) = delete;
   Context& operator=(const Context&) = delete;
 
-  // The task's side of a channel, valid for the life of the Context. Waits until the job has
-  // created it, so the job and the task can start in any order. Throws if the channel can never be
-  // opened: it has another type, or it was opened before.
-  //
-  // If the process is asked to stop while waiting, this throws StopRequested, which run() treats as
-  // a normal exit.
+  /// Opens the task's side of a channel. Waits until the job has created it, so the job and the
+  /// task can start in any order.
+  /// @return The channel, valid for the life of the Context.
+  /// @throws StopRequested if the task must stop while waiting. run() treats it as a normal exit.
+  /// @throws std::runtime_error if the channel has another type or was opened before.
   template <typename T>
   [[nodiscard]] T& open(const Channel<T>& channel) {
     using Memory = shm_transport::SharedMemory<T>;
@@ -44,13 +43,14 @@ class Context {
     }
   }
 
-  // Tells the job's TaskMonitor, if there is one, that the task is alive. Returns whether the task
-  // must stop: the process has received SIGTERM or SIGINT, or the job has ended or crashed.
-  // A custom loop must call it regularly, and a long update() should.
+  /// Tells the job's TaskMonitor, if any, that the task is alive. A custom loop must call it
+  /// regularly, and a long update() should.
+  /// @return Whether the task must stop: SIGTERM or SIGINT arrived, or the job has ended.
   [[nodiscard]] bool heartbeat_and_check_stop() { return wait_for_stop_until(Clock::now()); }
 
-  // The same, but sleeps until the deadline unless the task must stop first, and keeps beating
-  // meanwhile. Once it has returned true, every call returns true at once.
+  /// Like heartbeat_and_check_stop(), but sleeps until @p deadline unless the task must stop
+  /// first, beating meanwhile.
+  /// @return Whether the task must stop. Once true, always true.
   [[nodiscard]] bool wait_for_stop_until(Clock::time_point deadline);
 
  private:
@@ -58,20 +58,19 @@ class Context {
 
   friend int run(const std::function<void(Context&)>& body, const Channel<Health>& health);
 
-  // Blocks the stop signals and, if the channel has a name, starts reporting health at its
-  // heartbeat period.
+  /// Blocks the stop signals and, if @p health has a name, starts beating at its period.
   explicit Context(const Channel<Health>& health);
-  ~Context();  // Reports that the task has stopped.
+  ~Context();  ///< Reports that the task has stopped.
 
   [[nodiscard]] bool job_is_alive() const;
 
   [[noreturn]] static void throw_open_error(const char* channel, shm_transport::OpenError error);
 
   bool stop_requested_ = false;
-  Health* health_ = nullptr;                               // Null if nobody monitors this task.
-  std::chrono::nanoseconds heartbeat_ = kHeartbeatPeriod;  // The longest step of a sleep.
+  Health* health_ = nullptr;                               ///< Null if nobody monitors the task.
+  std::chrono::nanoseconds heartbeat_ = kHeartbeatPeriod;  ///< The longest step of a sleep.
 
-  // One per open channel: is its creator alive? Each also keeps its channel mapped.
+  /// One per open channel: is its creator alive? Each also keeps its channel mapped.
   std::vector<std::move_only_function<bool() const>> job_checks_;
 };
 

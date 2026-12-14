@@ -1,6 +1,7 @@
-// Background task: passes each part that the job reports to a PartsRecorder.
-//
-//   parts_recorder <reference file> <output file>
+/// @file
+/// Background task: passes each part that the job reports to a PartsRecorder.
+///
+/// Usage: `parts_recorder <reference file> <output file>`
 #include <chrono>
 #include <cstddef>
 #include <iostream>

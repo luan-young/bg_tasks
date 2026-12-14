@@ -18,7 +18,7 @@
 
 namespace bg_task_testing {
 
-// A task running as its own program, started as a launcher would. Killed on destruction.
+/// A task running as its own program, started as a launcher would. Killed on destruction.
 class TaskProcess {
  public:
   explicit TaskProcess(std::vector<std::string> command) : stderr_{std::tmpfile()} {
@@ -53,7 +53,7 @@ class TaskProcess {
     if (!finished_) ::kill(pid_, signal);
   }
 
-  // Waits for the exit. Empty if a signal ended the program, or if it still runs at the deadline.
+  /// Waits for the exit. Empty if a signal ended the program, or if it still runs at the deadline.
   std::optional<int> exit_code() {
     finished_ = finished_ || shm_transport_testing::eventually(
                                  [&] { return ::waitpid(pid_, &status_, WNOHANG) == pid_; });
@@ -61,7 +61,7 @@ class TaskProcess {
     return WEXITSTATUS(status_);
   }
 
-  // What the program has written to stderr so far.
+  /// What the program has written to stderr so far.
   std::string error_output() const {
     std::array<char, 4096> text{};
     const auto size = ::pread(::fileno(stderr_), text.data(), text.size(), 0);

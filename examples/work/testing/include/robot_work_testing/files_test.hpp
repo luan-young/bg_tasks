@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-// Gives each test a directory of its own, removed afterwards.
+/// Gives each test a directory of its own, removed afterwards.
 class FilesTest : public ::testing::Test {
  protected:
   FilesTest() { std::filesystem::create_directories(directory); }
@@ -16,7 +16,8 @@ class FilesTest : public ::testing::Test {
   FilesTest(const FilesTest&) = delete;
   FilesTest& operator=(const FilesTest&) = delete;
 
-  // Returns the path of the new file.
+  /// Writes @p text to a new file in the directory.
+  /// @return Its path.
   [[nodiscard]] std::string write_file(const std::string& name, const std::string& text) const {
     const auto path = directory / name;
     std::ofstream{path} << text;

@@ -9,13 +9,15 @@
 #include "shm_transport/latest.hpp"
 #include "shm_transport/queue.hpp"
 
-// What the job and its background tasks exchange. All three programs include this file.
+/// @file
+/// What the job and its background tasks exchange. All three programs include this file.
+
 namespace robot {
 
 // Sensor statistics -> job. Only the newest value matters.
 struct SensorStatistics {
-  double average;          // Of the last 10 readings.
-  std::uint64_t readings;  // Since the task started.
+  double average;          ///< Of the last 10 readings.
+  std::uint64_t readings;  ///< Since the task started.
 };
 using StatisticsChannel = shm_transport::Latest<SensorStatistics>;
 inline constexpr bg_task::Channel<StatisticsChannel> kStatistics{"robot_sensor_statistics"};

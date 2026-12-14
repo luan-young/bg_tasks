@@ -6,7 +6,7 @@
 
 namespace shm_transport_testing {
 
-// Wide enough that a torn copy shows up as words that differ.
+/// Wide enough that a torn copy shows up as words that differ.
 struct Pattern {
   std::array<std::uint64_t, 32> words{};
 

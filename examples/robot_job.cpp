@@ -1,7 +1,8 @@
-// Simulates the job and its 1 kHz main thread. It finishes each part of the reference file at the
-// time given there, reports it to the recorder, and reads the sensor statistics.
-//
-//   robot_job <reference file>
+/// @file
+/// Simulates the job and its 1 kHz main thread. It finishes each part of the reference file at the
+/// time given there, reports it to the recorder, and reads the sensor statistics.
+///
+/// Usage: `robot_job <reference file>`
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -46,7 +47,8 @@ double to_ms(Clock::duration duration) {
   return std::chrono::duration<double, std::milli>{duration}.count();
 }
 
-// Only for the setup. Gives up after a while, because the job can do its work without the tasks.
+/// Waits until both tasks run, in setup only. Gives up after a while, because the job can do its
+/// work without the tasks.
 void wait_for_tasks(TaskMonitor& first, TaskMonitor& second) {
   const auto deadline = Clock::now() + kTaskStartTimeout;
   while ((first.state() != TaskState::Running || second.state() != TaskState::Running) &&

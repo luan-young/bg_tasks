@@ -5,8 +5,9 @@
 
 namespace bg_task {
 
-// The job's side of a channel. Call it during setup, and keep the result for as long as the channel
-// is in use. The task's side is Context::open.
+/// Creates the job's side of a channel, in setup. The task's side is Context::open.
+/// @return The shared memory. Destroying it removes the channel.
+/// @throws std::system_error if a live process holds the name.
 template <typename T>
 [[nodiscard]] shm_transport::SharedMemory<T> create_channel(const Channel<T>& channel) {
   return shm_transport::SharedMemory<T>::create(channel.name);

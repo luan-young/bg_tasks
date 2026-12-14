@@ -1,7 +1,8 @@
-// Background task: connects SimulatedSensor and MovingAverage to the job, which receives the
-// average of the last 10 readings.
-//
-//   sensor_statistics
+/// @file
+/// Background task: connects SimulatedSensor and MovingAverage to the job, which receives the
+/// average of the last 10 readings.
+///
+/// Usage: `sensor_statistics`
 #include <chrono>
 #include <cstdint>
 #include <stdexcept>
