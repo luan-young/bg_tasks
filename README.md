@@ -31,7 +31,10 @@ permanent `Fault` instead of handing out bad data.
 
 ## Writing a task
 
-Declare the channels in a header that both the job and the task include:
+Declare the channels in a header that the job and the task both include. If the task lives in a
+separate code base, ship this header as a small interface package owned by the job: copying it by
+hand risks a mismatch the type check cannot see, such as reordered fields or a different heartbeat
+period.
 
 ```cpp
 using StatisticsChannel = shm_transport::Latest<SensorStatistics>;
