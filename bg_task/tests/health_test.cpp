@@ -23,8 +23,15 @@ class HealthTest : public ReportingTaskTest {
     return shm_transport_testing::eventually([&] { return monitor.state() == expected; });
   }
 
-  // Watches for much longer than the timeout.
+  // Watches for much longer than the timeout, from the first beat after the task's first sleep. A
+  // loaded system delays the wake-up from that sleep most, because the process has just used the
+  // CPU without a break since its start. That can exceed any timeout and is not what this checks.
   ::testing::AssertionResult stays_running() {
+    wait_for_updates(1);
+    (void)monitor.state();  // Takes in the beat given just before that update.
+    std::this_thread::sleep_for(2 * kTimeout);
+    if (!becomes(TaskState::Running)) return ::testing::AssertionFailure() << "never woke up";
+
     const auto start = TaskMonitor::Clock::now();
     auto last = start;
     while (last < start + 3 * kTimeout) {

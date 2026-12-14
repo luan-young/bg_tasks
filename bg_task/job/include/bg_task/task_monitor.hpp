@@ -22,9 +22,12 @@ class TaskMonitor {
  public:
   using Clock = std::chrono::steady_clock;
 
-  // Creates the channel, so this belongs in setup. The task beats at least every
-  // 20 ms, but not during an update, so the timeout must be longer than that plus its slowest
-  // update.
+  // Creates the channel, so this belongs in setup. The task beats at least every 20 ms, whatever
+  // its period, but not during an update. The timeout must therefore be longer than that plus its
+  // slowest update plus the longest time the system may leave the task's process waiting for a CPU.
+  // That last delay has no bound for a low-priority task under load, so no timeout rules out a
+  // false Unresponsive; it only makes it rarer, at the cost of noticing a real hang later. A false
+  // Unresponsive ends at the next beat.
   TaskMonitor(const Channel<Health>& channel, std::chrono::nanoseconds timeout);
 
   // Wait-free, for use in the cycle.
