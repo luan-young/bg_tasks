@@ -3,6 +3,7 @@ add_executable(bg_task_test_tasks test_tasks.cpp)
 target_link_libraries(bg_task_test_tasks PRIVATE bg_task_task)
 
 add_executable(bg_task_tests
+  create_endpoint_test.cpp
   data_exchange_test.cpp
   failure_test.cpp
   health_test.cpp

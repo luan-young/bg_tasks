@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include "bg_task/create_channel.hpp"
+#include "bg_task/create_endpoint.hpp"
 #include "bg_task_testing/task_process.hpp"
 #include "robot_channels.hpp"
 #include "shm_transport_testing/deadline.hpp"
@@ -12,9 +13,8 @@ using bg_task_testing::TaskProcess;
 using shm_transport_testing::eventually;
 
 TEST(SensorStatisticsTaskTest, GivesTheJobTheAverageOfTheSensor) {
-  const auto memory = bg_task::create_channel(robot::kStatistics);
+  auto reader = bg_task::create_endpoint<robot::StatisticsChannel::Reader>(robot::kStatistics);
   const auto health = bg_task::create_channel(robot::kStatisticsHealth);
-  robot::StatisticsChannel::Reader reader{*memory};
   const TaskProcess task{{PROGRAM_DIRECTORY "/sensor_statistics"}};
 
   robot::SensorStatistics statistics{};

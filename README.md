@@ -10,7 +10,7 @@ exchange is wait-free, so a slow, hung or crashed task can never delay the job's
 |---|---|
 | `shm_transport/` | The wait-free channels (`Latest`, `Queue`) and `SharedMemory`, which places a channel in named shared memory. Knows nothing about tasks. |
 | `bg_task/common/` | What the job and its tasks share: `Channel`, which names a channel and fixes its type, and `Health`. |
-| `bg_task/job/` | For the job: `create_channel`, and `TaskMonitor`, which watches a task. |
+| `bg_task/job/` | For the job: `create_endpoint`, which creates a channel and attaches the job's endpoint, and `TaskMonitor`, which watches a task. |
 | `bg_task/task/` | For a task's program: the interface a task is written against (`Task`, `Context`, `run`). |
 | `examples/` | A simulated job (`robot_job`), two example tasks, and the launcher `run_example.sh`. |
 
@@ -73,11 +73,11 @@ A task that waits on something other than a timer, such as a socket, can pass it
 
 ## The job's side
 
-During setup, before the cycle starts, the job creates each channel and attaches its endpoint:
+During setup, before the cycle starts, the job creates each channel and attaches its endpoint in
+one call. The result is the endpoint, and it removes the channel when destroyed:
 
 ```cpp
-const auto statistics_memory = bg_task::create_channel(robot::kStatistics);
-robot::StatisticsChannel::Reader statistics{*statistics_memory};
+auto statistics = bg_task::create_endpoint<robot::StatisticsChannel::Reader>(robot::kStatistics);
 bg_task::TaskMonitor sensor{robot::kStatisticsHealth, 500ms};
 ```
 
