@@ -1,0 +1,30 @@
+// The test plays the job.
+#include <gtest/gtest.h>
+
+#include "bg_task/channel.hpp"
+#include "bg_task_testing/task_process.hpp"
+#include "robot_channels.hpp"
+#include "shm_transport_testing/deadline.hpp"
+
+namespace {
+
+using bg_task_testing::TaskProcess;
+using shm_transport_testing::eventually;
+
+TEST(SensorStatisticsTaskTest, GivesTheJobTheAverageOfTheSensor) {
+  const auto memory = bg_task::create(robot::kStatistics);
+  const auto health = bg_task::create(robot::kStatisticsHealth);
+  robot::StatisticsChannel::Reader reader{*memory};
+  const TaskProcess task{{PROGRAM_DIRECTORY "/sensor_statistics"}};
+
+  robot::SensorStatistics statistics{};
+  ASSERT_TRUE(eventually([&] {
+    return reader.read(statistics) == shm_transport::ReadStatus::Fresh &&
+           statistics.readings >= 100;
+  }));
+  // The sensor gives values around 20 with a standard deviation of 0.5, so it is practically
+  // impossible that the average of the last 10 is off by 1.
+  EXPECT_NEAR(statistics.average, 20, 1);
+}
+
+}  // namespace

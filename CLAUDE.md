@@ -18,7 +18,7 @@ The original assignment is in `docs/interview_task.md`. Read it before making de
 - Data flows both ways, with at least two example tasks: one that gives data to the job and one that receives data from it.
 - The presentation must cover assumptions, alternatives considered, what was left out, and evidence that the framework works. Raise these with the user when a design decision creates one.
 
-**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and the task interface in `bg_task/` (`Task`, `Context`, `Channel`, `run`, `TaskMonitor`) are implemented. `examples/` is a placeholder; the agreed design and next steps are in `docs/task_interface.md`. Update this line as components land.
+**Status:** `shm_transport/` (`Latest`, `Queue`, `SharedMemory`) and the task interface in `bg_task/` (`Task`, `Context`, `Channel`, `run`, `TaskMonitor`) and `examples/` are implemented. The agreed design and the "left out" list are in `docs/task_interface.md`. Update this line as components land.
 
 ## Workflow: TDD with an approval gate
 
@@ -34,7 +34,7 @@ Approval covers only the tests that were shown; the next component starts again 
 
 - `shm_transport/`: library for the shared memory communication. Owns the wait-free transport and knows nothing about tasks.
 - `bg_task/`: library for the customizable background tasks. Owns the task interface and the loop that runs a task in its own executable. Depends on `shm_transport`.
-- `examples/`: the `robot_example` program, which simulates the job, and one executable per example task. Example tasks live here, not in `bg_task/`.
+- `examples/`: the `robot_job` program, which simulates the job, one executable per example task, and the launcher `run_example.sh`. Example tasks live here, not in `bg_task/`. What they do is plain C++ in `examples/work/`, which must not link the framework; the `*_task.cpp` files only connect it to the channels.
 
 The job never forks or spawns a task. A launcher (script or systemd) starts and stops all the executables, in any start order.
 
@@ -68,7 +68,7 @@ ctest --preset release
 ctest --preset release -R <test-name-regex>             # single test
 ctest --preset tsan -j16 --repeat until-fail:50         # stress
 cmake --build --preset release --target format          # or format-check
-./build/release/examples/robot_example
+./examples/run_example.sh
 ```
 
 The first configure of each preset needs network access: GoogleTest is downloaded with `FetchContent`, not taken from the system.

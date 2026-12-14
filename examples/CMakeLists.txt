@@ -1,2 +1,12 @@
-add_executable(robot_example main.cpp)
-target_link_libraries(robot_example PRIVATE bg_task)
+add_subdirectory(work)
+
+add_executable(robot_job robot_job.cpp)
+target_link_libraries(robot_job PRIVATE bg_task robot_work)
+
+add_executable(sensor_statistics sensor_statistics_task.cpp)
+target_link_libraries(sensor_statistics PRIVATE bg_task robot_work)
+
+add_executable(parts_recorder parts_recorder_task.cpp)
+target_link_libraries(parts_recorder PRIVATE bg_task robot_work)
+
+add_subdirectory(tests)

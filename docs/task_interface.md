@@ -42,12 +42,12 @@ int main() { return bg_task::run<ForceMonitor>({.period = 10ms}, /*threshold=*/5
 
 ## Steps
 
-Each step goes through the TDD gate in `CLAUDE.md`. Steps 1 to 3 are done.
+Each step goes through the TDD gate in `CLAUDE.md`. All are done.
 
 1. **`shm_transport`: `SharedMemory<T>`.** Named memory with create, open, type check and claim.
 2. **`bg_task`: `Task`, `Context`, `Channel`, `run`.** Tested with real child executables.
 3. **Health.** `TaskMonitor` shows the job whether a task runs, hangs or has stopped, and a task stops when its job is gone.
-4. **Examples.** A force monitor, a recorder, the simulated job and the launcher script.
+4. **Examples.** Sensor statistics, a parts recorder, the simulated job and the launcher script.
 
 ## Requirements
 
@@ -72,10 +72,12 @@ Each step goes through the TDD gate in `CLAUDE.md`. Steps 1 to 3 are done.
 - Restarting a task while the job runs. It would need a new channel generation.
 - The type check compares type name, size and alignment. It does not detect reordered fields of the same size, which can happen if the job and a task are built from different versions of a header.
 - `Fault` catches impossible bookkeeping values, not plausible wrong ones or damaged payloads (that would need a checksum).
+- Real-time setup of the example job (`SCHED_FIFO`, `mlockall`, CPU isolation). Without it, the operating system decides how late a cycle starts.
 - Channels between two tasks. One end is always the job.
 
 ## Carried over, not part of this item
 
 - The test `LatestTest.SecondWriterFaultsWhenHandedTheSlotItAlreadyOwns` was added after the user approved the transport tests, and has not been explicitly reviewed.
-- `HealthTest.TaskIsRunningUntilItIsStopped` failed once under `asan`, for an unknown reason. Its output was not saved, and thousands of repeats did not reproduce it. A stall of the whole machine for over 500 ms would explain it, but that is a guess. The test now prints the state and the timing it saw; investigate if it happens again.
-- Worst-case latency of the transport against the 1 ms cycle has not been measured. It belongs in the presentation's evidence.
+- The development machine is a VirtualBox VM that stalls. A loop that only sleeps 1 ms at a time, without any of our code, woke up to 192 ms late, and 484 ms late while the example ran.
+- `HealthTest.TaskIsRunningUntilItIsStopped` failed once under `asan`. Its output was not saved, and thousands of repeats did not reproduce it. A stall longer than the 500 ms timeout of the test is the likely cause, but not proven.
+- The example job prints its slowest cycle work: 0.04 to 0.21 ms in ten runs on that VM, stalls included. A real worst case against the 1 ms cycle needs a real-time setup on real hardware.
