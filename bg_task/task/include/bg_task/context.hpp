@@ -43,8 +43,9 @@ class Context {
     }
   }
 
-  /// Tells the job's TaskMonitor, if any, that the task is alive. A custom loop must call it
-  /// regularly, and a long update() should.
+  /// Tells the job's TaskMonitor, if any, that the task is alive. A custom loop must call it at
+  /// least once per heartbeat period (its health channel's `heartbeat`, or kHeartbeatPeriod), and
+  /// a long update() should. The period also bounds how late the task notices a stop.
   /// @return Whether the task must stop: SIGTERM or SIGINT arrived, or the job has ended.
   [[nodiscard]] bool heartbeat_and_check_stop() { return wait_for_stop_until(Clock::now()); }
 
