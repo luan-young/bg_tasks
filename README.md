@@ -128,35 +128,84 @@ All presets treat compiler warnings as errors (`--compile-no-warning-as-error` t
 `-DBG_TASKS_BUILD_TESTS=OFF` builds without the tests and without downloading GoogleTest.
 Formatting is checked with `cmake --build --preset release --target format-check`.
 
-## Running the example
+## The examples
 
-After a `release` build:
+The examples simulate a robot that produces parts, with one task in each direction. The channels
+are declared in `examples/robot_channels.hpp`, which all the programs include. What the tasks do
+is plain C++ in `examples/work/`, which does not depend on the framework; each `*_task.cpp` only
+connects it to its channels.
 
-```sh
-./examples/run_example.sh
+| Program | Direction | Channel | What it does |
+|---|---|---|---|
+| `robot_job` | | | The job. Runs a 1 ms cycle and finishes each part of a reference file at the time given there. At the end it prints what it received, the state of each task, and its cycle times. |
+| `sensor_statistics` | task → job | `Latest<SensorStatistics>` | Reads a simulated temperature sensor (around 20 degrees) every 5 ms and gives the job the average of the last 10 readings. Only the newest average matters. |
+| `parts_recorder` | job → task | `Queue<Part, 64>` | Receives every part the job finishes and writes it to a CSV file, with its difference from the reference part. Every part matters, so the recorder fails at exit if the job had to drop any. |
+| `keyboard_sensor` | task → job | `Latest<SensorStatistics>` | `sensor_statistics` with its own loop instead of `update()`: it waits for keys between readings. `i` and `d` raise and lower the temperature by 1 degree, `q` ends the task. |
+
+The reference files in `examples/data/` list the parts as `finished_ms,diameter_mm`:
+
+| File | Parts | Job runs for |
+|---|---|---|
+| `parts_reference.csv` (default) | 20 | about 3 s |
+| `parts_reference_1min.csv` | 20 | 1 minute |
+| `parts_reference_1000.csv` | 1000 | 30 s |
+
+### Running them
+
+After a `release` build, each launcher starts the tasks and the job, in no particular order, and
+waits for all of them. When the job finishes and releases its channels, the tasks stop by
+themselves. All three take the same optional arguments: program directory (default
+`build/release/examples`), reference file and output file (default `parts_recorded.csv` in the
+program directory).
+
+**`./examples/run_example.sh`** runs `sensor_statistics`, `parts_recorder` and the job:
+
+```text
+parts finished:   20 (0 could not be sent to the recorder)
+sensor average:   20.010 (last 10 of 570 readings)
+tasks:            parts recorder running, sensor statistics running
+cycles:           2848, slowest work 0.0280 ms, latest start 0.8811 ms
 ```
 
-The launcher starts both tasks and the job:
+"Slowest work" is the longest time the job spent in one cycle, transport included. "Latest start"
+is how late the operating system woke the job for a cycle, which the example does not control (it
+has no real-time setup). The recorded file holds each part next to its difference from the
+reference:
 
-- **`sensor_statistics`** gives the job a moving average of a simulated sensor.
-- **`parts_recorder`** receives every part the job finishes and writes it to a CSV file, next to
-  its difference from the reference in `examples/data/parts_reference.csv`.
-
-When the job finishes, it prints what it received and how long its cycles took. The tasks then
-stop by themselves.
-
-`./examples/run_keyboard_example.sh` replaces `sensor_statistics` with **`keyboard_sensor`**, the
-same task with a custom loop: `i` and `d` raise and lower the temperature by 1 degree, and `q` ends
-the task, which the job then reports as stopped. The job runs for about 3 s with the default
-reference file. `examples/data/parts_reference_1min.csv` keeps it running for 1 minute, with 20
-parts:
-
-```sh
-./examples/run_keyboard_example.sh build/release/examples examples/data/parts_reference_1min.csv
+```text
+part,finished_ms,diameter_mm,finished_difference_ms,diameter_difference_mm
+1,140.071,25.019,0.071,0
+2,263.071,24.994,0.071,0
 ```
 
-`./examples/run_frozen_example.sh` shows that a stopped task cannot delay the job. It freezes both
-tasks with `SIGSTOP` 1 s after the start and continues them when the job has ended. The job reports
-both tasks unresponsive, and its cycle times stay in the range of a normal run. Once continued, the
-recorder writes the parts that waited in the queue, so none is lost. The three launchers take the
-same arguments: program directory, reference file and output file.
+**`./examples/run_keyboard_example.sh`** runs `keyboard_sensor` in place of `sensor_statistics`.
+Press `i` a few times and the sensor average the job prints rises accordingly. Press `q` and the
+job reports the task as stopped while it keeps running. The default run lasts only about 3 s, so
+use the 1-minute file to have time to type:
+
+```sh
+./examples/run_keyboard_example.sh "" examples/data/parts_reference_1min.csv
+```
+
+**`./examples/run_frozen_example.sh`** shows that a stopped task cannot delay the job. It freezes
+both tasks with `SIGSTOP` 1 s after the start and continues them when the job has ended:
+
+```text
+tasks frozen:     sensor_statistics and parts_recorder, 1 s after the start
+parts finished:   20 (0 could not be sent to the recorder)
+sensor average:   19.911 (last 10 of 199 readings)
+tasks:            parts recorder unresponsive, sensor statistics unresponsive
+cycles:           2848, slowest work 0.0031 ms, latest start 1.3105 ms
+```
+
+The job reports both tasks unresponsive, its cycle times stay in the range of a normal run, and the
+sensor average is the last one written before the freeze. The 20 parts fit in the queue, so once
+continued, the recorder writes all of them and none is lost. With `parts_reference_1000.csv` they
+do not: the job rejects the parts that find the queue full, counts them, and goes on without
+waiting, and the recorder then exits with an error:
+
+```text
+parts finished:   1000 (903 could not be sent to the recorder)
+...
+background task failed: 903 parts were not recorded
+```
