@@ -59,4 +59,21 @@ TEST_F(ExampleTest, LauncherEndsWhenTheJobCannotStart) {
   EXPECT_THAT(launcher.error_output(), ::testing::HasSubstr("missing.csv"));
 }
 
+// The demo freezes both tasks with SIGSTOP while the job runs and resumes them after it ends.
+TEST_F(ExampleTest, JobRunsOnWhileItsTasksAreFrozen) {
+  // Long enough for the tasks to be frozen for more than the job's timeout of 500 ms.
+  const auto long_reference = write_file("long_reference.csv",
+                                         "finished_ms,diameter_mm\n"
+                                         "200,25.013\n"
+                                         "400,24.991\n"
+                                         "2000,25.002\n"
+                                         "2500,25.020\n");
+  TaskProcess demo{{FROZEN_LAUNCHER, PROGRAM_DIRECTORY, long_reference, output}};
+  EXPECT_EQ(demo.exit_code(), 0) << demo.error_output();
+  EXPECT_THAT(demo.output(),
+              ::testing::HasSubstr("parts recorder unresponsive, sensor statistics unresponsive"));
+  EXPECT_EQ(read_lines(output).size(), 5U)
+      << "the header and four parts: the queue keeps them until the recorder resumes";
+}
+
 }  // namespace

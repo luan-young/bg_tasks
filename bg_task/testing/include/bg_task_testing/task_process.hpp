@@ -22,8 +22,12 @@ namespace bg_task_testing {
 class TaskProcess {
  public:
   /// @param input If not negative, a file descriptor that becomes the program's stdin.
-  explicit TaskProcess(std::vector<std::string> command, int input = -1) : stderr_{std::tmpfile()} {
-    if (stderr_ == nullptr) throw std::system_error(errno, std::generic_category(), "tmpfile");
+  explicit TaskProcess(std::vector<std::string> command, int input = -1)
+      : stdout_{std::tmpfile()}, stderr_{std::tmpfile()} {
+    if (stdout_ == nullptr || stderr_ == nullptr) {
+      close_files();
+      throw std::system_error(errno, std::generic_category(), "tmpfile");
+    }
     std::vector<char*> arguments;
     arguments.reserve(command.size() + 1);
     for (auto& argument : command) arguments.push_back(argument.data());
@@ -31,13 +35,14 @@ class TaskProcess {
 
     posix_spawn_file_actions_t actions;
     ::posix_spawn_file_actions_init(&actions);
+    ::posix_spawn_file_actions_adddup2(&actions, ::fileno(stdout_), STDOUT_FILENO);
     ::posix_spawn_file_actions_adddup2(&actions, ::fileno(stderr_), STDERR_FILENO);
     if (input >= 0) ::posix_spawn_file_actions_adddup2(&actions, input, STDIN_FILENO);
     const int error =
         ::posix_spawn(&pid_, arguments.front(), &actions, nullptr, arguments.data(), environ);
     ::posix_spawn_file_actions_destroy(&actions);
     if (error != 0) {
-      std::fclose(stderr_);
+      close_files();
       throw std::system_error(error, std::generic_category(), "posix_spawn");
     }
   }
@@ -46,7 +51,7 @@ class TaskProcess {
       ::kill(pid_, SIGKILL);
       ::waitpid(pid_, nullptr, 0);
     }
-    std::fclose(stderr_);
+    close_files();
   }
   TaskProcess(const TaskProcess&) = delete;
   TaskProcess& operator=(const TaskProcess&) = delete;
@@ -63,14 +68,25 @@ class TaskProcess {
     return WEXITSTATUS(status_);
   }
 
+  /// What the program has written to stdout so far.
+  std::string output() const { return read_all(stdout_); }
+
   /// What the program has written to stderr so far.
-  std::string error_output() const {
+  std::string error_output() const { return read_all(stderr_); }
+
+ private:
+  static std::string read_all(std::FILE* file) {
     std::array<char, 4096> text{};
-    const auto size = ::pread(::fileno(stderr_), text.data(), text.size(), 0);
+    const auto size = ::pread(::fileno(file), text.data(), text.size(), 0);
     return size > 0 ? std::string(text.data(), static_cast<std::size_t>(size)) : std::string{};
   }
 
- private:
+  void close_files() {
+    if (stdout_ != nullptr) std::fclose(stdout_);
+    if (stderr_ != nullptr) std::fclose(stderr_);
+  }
+
+  std::FILE* stdout_;
   std::FILE* stderr_;
   pid_t pid_ = -1;
   bool finished_ = false;

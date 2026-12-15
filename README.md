@@ -12,7 +12,7 @@ exchange is wait-free, so a slow, hung or crashed task can never delay the job's
 | `bg_task/common/` | What the job and its tasks share: `Channel`, which names a channel and fixes its type, and `Health`. |
 | `bg_task/job/` | For the job: `create_endpoint`, which creates a channel and attaches the job's endpoint, and `TaskMonitor`, which watches a task. |
 | `bg_task/task/` | For a task's program: the interface a task is written against (`Task`, `Context`, `run`). |
-| `examples/` | A simulated job (`robot_job`), two example tasks, and the launcher `run_example.sh`. |
+| `examples/` | A simulated job (`robot_job`), three example tasks, and launchers that run them (`run_*.sh`). |
 
 The job links `bg_task_job` and each task links `bg_task_task`, so neither can include the other's
 headers. The task side blocks signals and sleeps, which has no place in the job's cycle.
@@ -145,13 +145,18 @@ The launcher starts both tasks and the job:
 When the job finishes, it prints what it received and how long its cycles took. The tasks then
 stop by themselves.
 
-`SENSOR=keyboard_sensor ./examples/run_example.sh` replaces `sensor_statistics` with
-**`keyboard_sensor`**, the same task with a custom loop: `i` and `d` raise and lower the
-temperature by 1 degree, and `q` ends the task, which the job then reports as stopped. The job runs
-for about 3 s with the default reference file. `examples/data/parts_reference_1min.csv` keeps it
-running for 1 minute, with 20 parts:
+`./examples/run_keyboard_example.sh` replaces `sensor_statistics` with **`keyboard_sensor`**, the
+same task with a custom loop: `i` and `d` raise and lower the temperature by 1 degree, and `q` ends
+the task, which the job then reports as stopped. The job runs for about 3 s with the default
+reference file. `examples/data/parts_reference_1min.csv` keeps it running for 1 minute, with 20
+parts:
 
 ```sh
-SENSOR=keyboard_sensor ./examples/run_example.sh build/release/examples \
-    examples/data/parts_reference_1min.csv
+./examples/run_keyboard_example.sh build/release/examples examples/data/parts_reference_1min.csv
 ```
+
+`./examples/run_frozen_example.sh` shows that a stopped task cannot delay the job. It freezes both
+tasks with `SIGSTOP` 1 s after the start and continues them when the job has ended. The job reports
+both tasks unresponsive, and its cycle times stay in the range of a normal run. Once continued, the
+recorder writes the parts that waited in the queue, so none is lost. The three launchers take the
+same arguments: program directory, reference file and output file.

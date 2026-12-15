@@ -37,7 +37,7 @@ Approval covers only the tests that were shown; the next component starts again 
   - `common/` (`bg_task_common`, header-only): what the job and its tasks share, `Channel` and `Health`.
   - `job/` (`bg_task_job`): for the job, `create_endpoint` (or the lower-level `create_channel`) and `TaskMonitor`. Only setup code and wait-free calls.
   - `task/` (`bg_task_task`): for a task's program, `Task`, `Context` and `run`, the loop that runs a task in its own executable. It blocks signals and sleeps, so the job must never link it.
-- `examples/`: the `robot_job` program, which simulates the job, one executable per example task, and the launcher `run_example.sh`. Example tasks live here, not in `bg_task/`. What they do is plain C++ in `examples/work/`, which must not link the framework; the `*_task.cpp` files only connect it to the channels.
+- `examples/`: the `robot_job` program, which simulates the job, one executable per example task, and the launchers `run_example.sh`, `run_keyboard_example.sh` and `run_frozen_example.sh` (all three call `launch` in `launch.sh`). Example tasks live here, not in `bg_task/`. What they do is plain C++ in `examples/work/`, which must not link the framework; the `*_task.cpp` files only connect it to the channels.
 
 The job never forks or spawns a task. A launcher (script or systemd) starts and stops all the executables, in any start order.
 
@@ -89,7 +89,7 @@ ctest --preset release
 ctest --preset release -R <test-name-regex>             # single test
 ctest --preset tsan -j16 --repeat until-fail:50         # stress
 cmake --build --preset release --target format          # or format-check
-./examples/run_example.sh
+./examples/run_example.sh                               # or run_keyboard_example.sh, run_frozen_example.sh
 ```
 
 The first configure of each preset needs network access: GoogleTest is downloaded with `FetchContent`, not taken from the system.
